@@ -1,0 +1,133 @@
+﻿@model FoodCatalogVM
+
+@{
+    ViewData["Title"] = "Food Catalog";
+}
+
+<h1>Food Catalog</h1>
+
+<form id="catalogFilters" method="get" class="row g-2 mb-4">
+    <div class="col-md-3">
+        <input asp-for="Search" class="form-control" placeholder="Search food..." />
+    </div>
+
+    <div class="col-md-2">
+        <select asp-for="CategoryId" class="form-select">
+            <option value="">All categories</option>
+            @foreach (var category in Model.Categories)
+            {
+                <option value="@category.Id">@category.Name</option>
+            }
+        </select>
+    </div>
+
+    <div class="col-md-2">
+        <input asp-for="MinPrice" class="form-control" type="number"
+               step="0.01" placeholder="Min price" />
+    </div>
+
+    <div class="col-md-2">
+        <input asp-for="MaxPrice" class="form-control" type="number"
+               step="0.01" placeholder="Max price" />
+    </div>
+
+    <div class="col-md-2">
+        <select asp-for="SortBy" class="form-select">
+            <option value="name">Name</option>
+            <option value="price">Price: Low to High</option>
+            <option value="newest">Newest</option>
+        </select>
+    </div>
+
+    <input asp-for="Page" type="hidden" value="1" />
+    <input asp-for="PageSize" type="hidden" value="10" />
+
+    <div class="col-md-1">
+        <button type="submit" class="btn btn-primary w-100">Filter</button>
+    </div>
+</form>
+
+@if (Model.TopSelling.Count > 0)
+{
+    <h2>Top Selling</h2>
+    <div class="row mb-4">
+        @foreach (var item in Model.TopSelling)
+        {
+            <div class="col-md-3 mb-3">
+                <div class="card h-100">
+                    @if (!string.IsNullOrEmpty(item.PrimaryPhotoPath))
+                    {
+                        <img src="@item.PrimaryPhotoPath"
+                             class="card-img-top"
+                             alt="@item.Name"
+                             style="height:160px;object-fit:cover" />
+                    }
+                    <div class="card-body">
+                        <h5 class="card-title">@item.Name</h5>
+                        <p>@item.CategoryName</p>
+                        <p>@item.Price.ToString("C")</p>
+                        <a asp-action="Details"
+                           asp-route-id="@item.Id"
+                           class="btn btn-outline-primary">Details</a>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<h2>All Food</h2>
+<div id="catalogResults" class="row">
+    @foreach (var item in Model.Items)
+    {
+        <div class="col-md-3 mb-3">
+            <div class="card h-100">
+                @if (!string.IsNullOrEmpty(item.PrimaryPhotoPath))
+                {
+                    <img src="@item.PrimaryPhotoPath"
+                         class="card-img-top"
+                         alt="@item.Name"
+                         style="height:160px;object-fit:cover" />
+                }
+                <div class="card-body">
+                    <h5 class="card-title">@item.Name</h5>
+                    <p>@item.CategoryName</p>
+                    <p>@item.Price.ToString("C")</p>
+                    <a asp-action="Details"
+                       asp-route-id="@item.Id"
+                       class="btn btn-outline-primary">Details</a>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="d-flex gap-2 align-items-center">
+    @if (Model.Page > 1)
+    {
+        <a class="btn btn-outline-secondary"
+           asp-action="Index"
+           asp-route-Search="@Model.Search"
+           asp-route-CategoryId="@Model.CategoryId"
+           asp-route-MinPrice="@Model.MinPrice"
+           asp-route-MaxPrice="@Model.MaxPrice"
+           asp-route-SortBy="@Model.SortBy"
+           asp-route-Page="@(Model.Page - 1)"
+           asp-route-PageSize="@Model.PageSize">Previous</a>
+    }
+
+    <span>Page @Model.Page of @Model.TotalPages (@Model.TotalItems items)</span>
+
+    @if (Model.Page < Model.TotalPages)
+    {
+        <a class="btn btn-outline-secondary"
+           asp-action="Index"
+           asp-route-Search="@Model.Search"
+           asp-route-CategoryId="@Model.CategoryId"
+           asp-route-MinPrice="@Model.MinPrice"
+           asp-route-MaxPrice="@Model.MaxPrice"
+           asp-route-SortBy="@Model.SortBy"
+           asp-route-Page="@(Model.Page + 1)"
+           asp-route-PageSize="@Model.PageSize">Next</a>
+    }
+</div>

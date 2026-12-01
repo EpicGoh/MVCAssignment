@@ -1,0 +1,175 @@
+﻿@model FoodItemUpdateVM
+
+@{
+    ViewData["Title"] = "Edit Food Item";
+}
+
+<h1>Edit Food Item</h1>
+
+<div id="foodItemId"
+     data-food-item-id="@Model.Id"
+     hidden>
+</div>
+
+<form asp-action="Edit"
+      asp-route-id="@Model.Id"
+      method="post"
+      enctype="multipart/form-data">
+
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Id" type="hidden" />
+
+    <div class="mb-3">
+        <label asp-for="CategoryId" class="form-label">Category</label>
+        <select asp-for="CategoryId" class="form-select">
+            <option value="">Select a category</option>
+            @foreach (var category in Model.Categories)
+            {
+                <option value="@category.Id">@category.Name</option>
+            }
+        </select>
+        <span asp-validation-for="CategoryId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Price" class="form-label"></label>
+        <input asp-for="Price"
+               class="form-control"
+               type="number"
+               step="0.01"
+               min="0.01" />
+        <span asp-validation-for="Price" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="StockQty" class="form-label">Stock quantity</label>
+        <input asp-for="StockQty"
+               class="form-control"
+               type="number"
+               min="0"
+               step="1" />
+        <span asp-validation-for="StockQty" class="text-danger"></span>
+    </div>
+
+    <h3>Current Photos</h3>
+    <p>Drag saved photos to reorder them. The first photo becomes the primary photo.</p>
+
+    <div id="photoList" class="d-flex flex-wrap gap-3 mb-4">
+        @foreach (var photo in Model.ExistingPhotos)
+        {
+            <div class="saved-photo-card border rounded p-2"
+                 draggable="true"
+                 data-photo-id="@photo.PhotoId"
+                 data-photo-path="@photo.ImagePath">
+
+                <div class="photo-viewport">
+                    <img class="saved-photo-image"
+                         src="@photo.ImagePath"
+                         alt="Food item photo" />
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary rotate-saved-photo">
+                        Rotate
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary zoom-in">
+                        Zoom +
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-sm btn-outline-secondary zoom-out">
+                        Zoom −
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-sm btn-outline-danger delete-saved-photo">
+                        Delete
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Photos" class="form-label">Add more photos</label>
+
+        <input asp-for="Photos"
+               id="newPhotos"
+               class="visually-hidden"
+               type="file"
+               accept=".jpg,.jpeg,.png,.webp"
+               multiple />
+
+        <div id="newPhotoDropZone"
+             class="border border-2 rounded p-4 text-center">
+            <p class="mb-2">Drag and drop new photos here</p>
+            <label for="newPhotos" class="btn btn-outline-primary">
+                Choose files
+            </label>
+        </div>
+
+        <span asp-validation-for="Photos" class="text-danger"></span>
+        <div id="newPhotoPreview" class="d-flex flex-wrap gap-3 mt-3"></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+</form>
+
+<form id="antiForgeryForm">
+    @Html.AntiForgeryToken()
+</form>
+
+<style>
+    .photo-viewport {
+        width: 180px;
+        height: 130px;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f5f5f5;
+    }
+
+    .saved-photo-image,
+    .new-photo-image {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+        transition: transform 0.15s ease;
+    }
+
+    .saved-photo-card,
+    .new-photo-card {
+        width: 200px;
+    }
+
+    #newPhotoDropZone {
+        cursor: pointer;
+    }
+
+        #newPhotoDropZone.drag-over {
+            background-color: #e9f2ff;
+            border-color: #0d6efd !important;
+        }
+</style>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/food-item-edit.js" asp-append-version="true"></script>
+}

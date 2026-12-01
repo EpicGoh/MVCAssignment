@@ -1,0 +1,49 @@
+﻿@model CategoryUpdateVM
+
+@{
+    ViewData["Title"] = "Edit Category";
+}
+
+<h1>Edit Category</h1>
+
+<form asp-action="Edit"
+      asp-route-id="@Model.OriginalId"
+      method="post"
+      id="categoryEditForm">
+
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <input asp-for="OriginalId" type="hidden" />
+
+    <div class="mb-3" hidden>
+        <label asp-for="Id" class="form-label" >Category ID</label>
+        <input asp-for="Id" class="form-control" id="categoryId" />
+        <span asp-validation-for="Id" class="text-danger"></span>
+        <span id="idAvailability" class="form-text"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Name" class="form-label"></label>
+        <input asp-for="Name" class="form-control" />
+        <span asp-validation-for="Name" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Description" class="form-label"></label>
+        <textarea asp-for="Description" class="form-control"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+    </div>
+
+    <div class="form-check mb-3">
+        <input asp-for="IsActive" class="form-check-input" />
+        <label asp-for="IsActive" class="form-check-label"></label>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a asp-action="Index" class="btn btn-secondary">Cancel</a>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/category-edit.js" asp-append-version="true"></script>
+}

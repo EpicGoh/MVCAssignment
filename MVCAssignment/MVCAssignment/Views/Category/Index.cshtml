@@ -1,0 +1,64 @@
+﻿@model IEnumerable<Category>
+
+@{
+    ViewData["Title"] = "Categories";
+}
+
+<h1>Category Maintenance</h1>
+
+<p>
+    <a asp-action="Create" class="btn btn-primary">Add Category</a>
+</p>
+
+<div class="mb-3">
+    <input id="searchBox"
+           class="form-control"
+           placeholder="Search categories..." />
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-auto">
+        <select id="sortSelect" class="form-select">
+            <option value="name">Name: A to Z</option>
+            <option value="name_desc">Name: Z to A</option>
+            <option value="newest">Newest</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <select id="pageSizeSelect" class="form-select">
+            <option>5</option>
+            <option selected>10</option>
+            <option>20</option>
+        </select>
+    </div>
+</div>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Description</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody id="categoryRows"></tbody>
+</table>
+
+<div class="d-flex align-items-center gap-2">
+    <button id="previousPage" type="button" class="btn btn-outline-secondary">
+        Previous
+    </button>
+    <span id="pageInfo"></span>
+    <button id="nextPage" type="button" class="btn btn-outline-secondary">
+        Next
+    </button>
+</div>
+
+<form id="antiForgeryForm">
+    @Html.AntiForgeryToken()
+</form>
+
+@@section Scripts {
+<script src="~/js/category.js" asp-append-version="true"></script>
+}
