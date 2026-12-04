@@ -1,8 +1,58 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Menu";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<h1 class="mb-4">Menu</h1>
+
+<div class="row g-2 mb-4">
+    <div class="col-md-4">
+        <input id="searchBox" class="form-control" placeholder="Search food..." />
+    </div>
+    <div class="col-md-3">
+        <select id="categorySelect" class="form-select">
+            <option value="">All categories</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select id="sortSelect" class="form-select">
+            <option value="name">Name: A to Z</option>
+            <option value="name_desc">Name: Z to A</option>
+            <option value="price">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="newest">Newest</option>
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select id="pageSizeSelect" class="form-select">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="20">20</option>
+        </select>
+    </div>
 </div>
+
+<div id="foodGrid" class="row g-4"></div>
+
+<div class="d-flex justify-content-between align-items-center mt-4">
+    <button id="previousPage" class="btn btn-secondary">Previous</button>
+    <span id="pageInfo"></span>
+    <button id="nextPage" class="btn btn-primary">Next</button>
+</div>
+
+<div class="modal fade" id="detailsModal" tabindex="-1"
+     aria-labelledby="detailsModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="detailsModalTitle" class="modal-title"></h5>
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div id="detailsModalBody" class="modal-body"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/customer-home.js" asp-append-version="true"></script>
+}

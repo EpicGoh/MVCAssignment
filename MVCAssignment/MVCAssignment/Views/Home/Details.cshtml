@@ -1,0 +1,135 @@
+﻿@model FoodItem
+
+@{
+    ViewData["Title"] = Model.Name;
+
+    var photos = Model.Photos
+        .OrderByDescending(photo => photo.IsPrimary)
+        .ThenBy(photo => photo.DisplayOrder)
+        .ToList();
+}
+
+<div class="container py-4">
+    <a asp-action="Index" class="btn btn-secondary mb-3">Back to menu</a>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            @if (photos.Count > 0)
+            {
+                <img id="mainFoodImage"
+                     src="@photos[0].ImagePath"
+                     alt="@Model.Name"
+                     class="img-fluid rounded w-100"
+                     style="height:420px; object-fit:cover" />
+
+                @if (photos.Count > 1)
+                {
+                    <div class="food-thumbnail-strip mt-3"
+                         aria-label="More photos of @Model.Name">
+                        @foreach (var photo in photos)
+                        {
+                            <button type="button"
+                                    class="food-thumbnail-button"
+                                    data-image="@photo.ImagePath"
+                                    aria-label="Show another photo of @Model.Name">
+                                <img src="@photo.ImagePath"
+                                     alt=""
+                                     class="food-thumbnail" />
+                            </button>
+                        }
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="bg-secondary-subtle rounded d-flex align-items-center
+                    justify-content-center"
+                     style="height:420px">
+                    No photo
+                </div>
+            }
+        </div>
+
+        <div class="col-md-6">
+            <h1>@Model.Name</h1>
+            <p class="text-muted">@Model.Category?.Name</p>
+            <p>@Model.Description</p>
+            <h3>@Model.Price.ToString("C")</h3>
+
+            @if (Model.StockQty <= 0)
+            {
+                <p><span class="badge text-bg-danger">Sold out</span></p>
+                <button type="button" class="btn btn-primary" disabled>
+                    Add to cart
+                </button>
+            }
+            else
+            {
+                <p><strong>@Model.StockQty</strong> in stock</p>
+
+                <label for="quantity" class="form-label">Quantity</label>
+                <input id="quantity"
+                       type="number"
+                       class="form-control mb-3"
+                       value="1"
+                       min="1"
+                       max="@Model.StockQty"
+                       style="max-width:120px" />
+
+                <button type="button" class="btn btn-primary">
+                    Add to cart
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .food-thumbnail-strip {
+        display: flex;
+        gap: 0.75rem;
+        overflow-x: auto;
+        padding: 0.25rem 0 0.75rem;
+    }
+
+    .food-thumbnail-button {
+        flex: 0 0 auto;
+        padding: 0;
+        border: 2px solid transparent;
+        border-radius: 0.375rem;
+        background: none;
+        cursor: pointer;
+    }
+
+        .food-thumbnail-button:hover,
+        .food-thumbnail-button:focus {
+            border-color: var(--bs-primary);
+        }
+
+    .food-thumbnail {
+        display: block;
+        width: 100px;
+        height: 75px;
+        object-fit: cover;
+        border-radius: 0.25rem;
+    }
+</style>
+
+<script>
+    document.querySelectorAll(".food-thumbnail-button").forEach(button => {
+        button.addEventListener("click", () => {
+            const mainImage = document.getElementById("mainFoodImage");
+            mainImage.src = button.dataset.image;
+        });
+    });
+
+    const quantityInput = document.getElementById("quantity");
+
+    if (quantityInput) {
+        quantityInput.addEventListener("input", () => {
+            const max = Number(quantityInput.max);
+            const quantity = Number(quantityInput.value) || 1;
+            quantityInput.value = Math.min(max, Math.max(1, quantity));
+        });
+    }
+</script>
