@@ -1,33 +1,32 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MVCAssignment.Models;
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.Json.Serialization;
 
 namespace MVCAssignment.Controllers;
 
 public class AccountController(
     DB db,
-    IDataProtectionProvider dataProtectionProvider) : Controller
+    IHttpClientFactory httpClientFactory,
+    IConfiguration configuration) : Controller
 {
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(1);
-    private readonly IDataProtector captchaProtector =
-        dataProtectionProvider.CreateProtector("MVCAssignment.Account.Captcha.v1");
     private readonly PasswordHasher<User> passwordHasher = new();
+    private readonly string recaptchaSiteKey = configuration["Recaptcha:SiteKey"] ?? string.Empty;
+    private readonly string recaptchaSecretKey = configuration["Recaptcha:SecretKey"] ?? string.Empty;
 
     [HttpGet]
     public IActionResult Login(string? returnUrl = null)
     {
-        var vm = new AccountLoginVM();
-        SetCaptcha(vm);
         ViewData["ReturnUrl"] = returnUrl;
-        return View(vm);
+        return View(new AccountLoginVM { RecaptchaSiteKey = recaptchaSiteKey });
     }
 
     [HttpPost]
@@ -38,11 +37,15 @@ public class AccountController(
         CancellationToken cancellationToken = default)
     {
         ViewData["ReturnUrl"] = returnUrl;
-        ValidateCaptcha(vm.CaptchaAnswer, vm.CaptchaToken);
+        vm.RecaptchaSiteKey = recaptchaSiteKey;
 
         if (!ModelState.IsValid)
+            return View(vm);
+
+        if (!await VerifyRecaptchaAsync(vm.RecaptchaResponse, cancellationToken))
         {
-            SetCaptcha(vm);
+            ModelState.AddModelError(string.Empty,
+                "reCAPTCHA verification failed. Please try again.");
             return View(vm);
         }
 
@@ -54,7 +57,6 @@ public class AccountController(
         if (user is null)
         {
             ModelState.AddModelError(string.Empty, "Email or password is incorrect.");
-            SetCaptcha(vm);
             return View(vm);
         }
 
@@ -65,7 +67,6 @@ public class AccountController(
                 (int)Math.Ceiling((user.LockedUntil.Value - now).TotalSeconds));
             ModelState.AddModelError(string.Empty,
                 $"This account is temporarily locked. Try again in {secondsRemaining} seconds.");
-            SetCaptcha(vm);
             return View(vm);
         }
 
@@ -95,7 +96,6 @@ public class AccountController(
                 ModelState.AddModelError(string.Empty, "Email or password is incorrect.");
             }
 
-            SetCaptcha(vm);
             return View(vm);
         }
 
@@ -140,9 +140,7 @@ public class AccountController(
     [HttpGet]
     public IActionResult Register()
     {
-        var vm = new AccountRegisterVM();
-        SetCaptcha(vm);
-        return View(vm);
+        return View(new AccountRegisterVM { RecaptchaSiteKey = recaptchaSiteKey });
     }
 
     [HttpPost]
@@ -151,11 +149,15 @@ public class AccountController(
         AccountRegisterVM vm,
         CancellationToken cancellationToken = default)
     {
-        ValidateCaptcha(vm.CaptchaAnswer, vm.CaptchaToken);
+        vm.RecaptchaSiteKey = recaptchaSiteKey;
 
         if (!ModelState.IsValid)
+            return View(vm);
+
+        if (!await VerifyRecaptchaAsync(vm.RecaptchaResponse, cancellationToken))
         {
-            SetCaptcha(vm);
+            ModelState.AddModelError(string.Empty,
+                "reCAPTCHA verification failed. Please try again.");
             return View(vm);
         }
 
@@ -169,10 +171,7 @@ public class AccountController(
             ModelState.AddModelError(nameof(vm.Username), "This username is already in use.");
 
         if (!ModelState.IsValid)
-        {
-            SetCaptcha(vm);
             return View(vm);
-        }
 
         var user = new User
         {
@@ -194,7 +193,6 @@ public class AccountController(
         {
             ModelState.AddModelError(string.Empty,
                 "An account with this email or username already exists. Please try another.");
-            SetCaptcha(vm);
             return View(vm);
         }
 
@@ -237,39 +235,49 @@ public class AccountController(
         return RedirectToAction("Index", "Home");
     }
 
-    private void ValidateCaptcha(string? answer, string? token)
+    private async Task<bool> VerifyRecaptchaAsync(
+        string responseToken,
+        CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(responseToken) ||
+            string.IsNullOrWhiteSpace(recaptchaSecretKey))
+        {
+            return false;
+        }
+
         try
         {
-            var payload = captchaProtector.Unprotect(token ?? string.Empty).Split('|');
-            if (payload.Length != 2 ||
-                !long.TryParse(payload[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var expiresAt) ||
-                expiresAt < DateTimeOffset.UtcNow.ToUnixTimeSeconds() ||
-                !int.TryParse(payload[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var expected) ||
-                !int.TryParse(answer, NumberStyles.Integer, CultureInfo.InvariantCulture, out var actual) ||
-                expected != actual)
+            var client = httpClientFactory.CreateClient();
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                ModelState.AddModelError(nameof(AccountLoginVM.CaptchaAnswer),
-                    "CAPTCHA answer is incorrect or expired. Please try again.");
-            }
+                ["secret"] = recaptchaSecretKey,
+                ["response"] = responseToken
+            });
+            using var response = await client.PostAsync(
+                "https://www.google.com/recaptcha/api/siteverify",
+                content,
+                cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+                return false;
+
+            var result = await response.Content.ReadFromJsonAsync<RecaptchaVerificationResponse>(
+                cancellationToken: cancellationToken);
+            return result?.Success == true;
         }
-        catch (System.Security.Cryptography.CryptographicException)
+        catch (HttpRequestException)
         {
-            ModelState.AddModelError(nameof(AccountLoginVM.CaptchaAnswer),
-                "CAPTCHA answer is incorrect or expired. Please try again.");
+            return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
         }
     }
 
-    private void SetCaptcha(AccountLoginVM vm) => SetCaptchaCore(vm);
-    private void SetCaptcha(AccountRegisterVM vm) => SetCaptchaCore(vm);
-
-    private void SetCaptchaCore(dynamic vm)
+    private sealed class RecaptchaVerificationResponse
     {
-        var first = Random.Shared.Next(1, 10);
-        var second = Random.Shared.Next(1, 10);
-        vm.CaptchaQuestion = $"What is {first} + {second}?";
-        vm.CaptchaToken = captchaProtector.Protect(
-            $"{first + second}|{DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds()}");
-        vm.CaptchaAnswer = string.Empty;
+        [JsonPropertyName("success")]
+        public bool Success { get; set; }
     }
 }
