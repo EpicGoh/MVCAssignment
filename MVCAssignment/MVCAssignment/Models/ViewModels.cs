@@ -1,10 +1,68 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 
 namespace MVCAssignment.Models;
 
 #nullable enable
+
+// Account view models ---------------------------------------------------------
+
+public class AccountDetailsVM
+{
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Role { get; set; } = string.Empty;
+    public string? ProfilePic { get; set; }
+}
+
+public class AccountLoginVM
+{
+    [Required]
+    [EmailAddress]
+    [StringLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = string.Empty;
+
+    public bool RememberMe { get; set; }
+
+    // Kept for compatibility with the earlier form/model; CAPTCHA is not used.
+    public string RecaptchaResponse { get; set; } = string.Empty;
+
+    public string RecaptchaSiteKey { get; set; } = string.Empty;
+}
+
+public class AccountRegisterVM
+{
+    [Required]
+    [StringLength(50, MinimumLength = 3)]
+    [RegularExpression(@"^[A-Za-z0-9_]+$", ErrorMessage = "Use letters, numbers, and underscores only.")]
+    public string Username { get; set; } = string.Empty;
+
+    [Required]
+    [EmailAddress]
+    [StringLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100, MinimumLength = 8)]
+    [RegularExpression(@"^\S{8,100}$", ErrorMessage = "Password must be at least 8 characters and contain no spaces.")]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required]
+    [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+    [DataType(DataType.Password)]
+    public string ConfirmPassword { get; set; } = string.Empty;
+
+    public string RecaptchaResponse { get; set; } = string.Empty;
+    public string RecaptchaSiteKey { get; set; } = string.Empty;
+}
 
 // Category View Models -------------------------------------------------------
 
@@ -25,7 +83,6 @@ public class CategoryInsertVM
 
 public class CategoryUpdateVM
 {
-    // Original primary key, submitted as a hidden field.
     public string OriginalId { get; set; } = string.Empty;
 
     [Required]
@@ -65,8 +122,7 @@ public class FoodItemInsertVM
     public string? Description { get; set; }
 
     [Required]
-    [Range(typeof(decimal), "0.01", "9999.99",
-        ErrorMessage = "Price must be between 0.01 and 9999.99.")]
+    [Range(typeof(decimal), "0.01", "9999.99", ErrorMessage = "Price must be between 0.01 and 9999.99.")]
     public decimal Price { get; set; }
 
     [Range(0, 999999, ErrorMessage = "Stock quantity must be between 0 and 999999.")]
@@ -75,7 +131,6 @@ public class FoodItemInsertVM
     [AllowedImageFiles]
     public List<IFormFile> Photos { get; set; } = new();
 
-    // Populated by the controller for the category dropdown.
     public List<CategoryOptionVM> Categories { get; set; } = new();
 }
 
@@ -105,8 +160,7 @@ public class FoodItemUpdateVM
     public string? Description { get; set; }
 
     [Required]
-    [Range(typeof(decimal), "0.01", "9999.99",
-        ErrorMessage = "Price must be between 0.01 and 9999.99.")]
+    [Range(typeof(decimal), "0.01", "9999.99", ErrorMessage = "Price must be between 0.01 and 9999.99.")]
     public decimal Price { get; set; }
 
     [Range(0, 999999, ErrorMessage = "Stock quantity must be between 0 and 999999.")]
@@ -118,7 +172,6 @@ public class FoodItemUpdateVM
     public List<IFormFile>? Photos { get; set; } = new();
 
     public List<CategoryOptionVM> Categories { get; set; } = new();
-
     public List<FoodItemPhotoEditVM> ExistingPhotos { get; set; } = [];
 }
 
@@ -134,8 +187,7 @@ public class UserRegisterVM
 {
     [Required]
     [StringLength(50, MinimumLength = 3)]
-    [RegularExpression(@"^[A-Za-z0-9_]+$",
-        ErrorMessage = "Use letters, numbers, and underscores only.")]
+    [RegularExpression(@"^[A-Za-z0-9_]+$", ErrorMessage = "Use letters, numbers, and underscores only.")]
     public string Username { get; set; } = string.Empty;
 
     [Required]
@@ -145,15 +197,12 @@ public class UserRegisterVM
 
     [Phone]
     [StringLength(20)]
-    [RegularExpression(@"^\+?[0-9\s()\-]{7,20}$",
-        ErrorMessage = "Enter a valid phone number.")]
+    [RegularExpression(@"^\+?[0-9\s()\-]{7,20}$", ErrorMessage = "Enter a valid phone number.")]
     public string? Phone { get; set; }
 
     [Required]
     [StringLength(100, MinimumLength = 8)]
-    [RegularExpression(
-        @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$",
-        ErrorMessage = "Password needs an uppercase letter, lowercase letter, number, and symbol.")]
+    [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$", ErrorMessage = "Password needs an uppercase letter, lowercase letter, number, and symbol.")]
     [DataType(DataType.Password)]
     public string Password { get; set; } = string.Empty;
 
@@ -183,13 +232,11 @@ public class UserUpdateVM
     public string? Phone { get; set; }
 
     [Required]
-    [RegularExpression(@"^(Admin|Member)$",
-        ErrorMessage = "Role must be Admin or Member.")]
+    [RegularExpression(@"^(Admin|Member)$", ErrorMessage = "Role must be Admin or Member.")]
     public string Role { get; set; } = "Member";
 
     [Required]
-    [RegularExpression(@"^(Active|Inactive|Locked)$",
-        ErrorMessage = "Status must be Active, Inactive, or Locked.")]
+    [RegularExpression(@"^(Active|Inactive|Locked)$", ErrorMessage = "Status must be Active, Inactive, or Locked.")]
     public string Status { get; set; } = "Active";
 
     [AllowedImageFiles(MaxFiles = 1)]
@@ -211,8 +258,7 @@ public class UserLoginVM
 public class OrderCreateVM
 {
     [Required]
-    [RegularExpression(@"^(Eat-in|Takeout)$",
-        ErrorMessage = "Order type must be Eat-in or Takeout.")]
+    [RegularExpression(@"^(Eat-in|Takeout)$", ErrorMessage = "Order type must be Eat-in or Takeout.")]
     public string OrderType { get; set; } = string.Empty;
 
     [Required]
@@ -239,9 +285,7 @@ public class OrderStatusUpdateVM
     public int OrderId { get; set; }
 
     [Required]
-    [RegularExpression(
-        @"^(Pending|Preparing|Ready|Completed|Cancelled)$",
-        ErrorMessage = "Choose a valid order status.")]
+    [RegularExpression(@"^(Pending|Preparing|Ready|Completed|Cancelled)$", ErrorMessage = "Choose a valid order status.")]
     public string OrderStatus { get; set; } = string.Empty;
 }
 
@@ -252,9 +296,7 @@ public class PaymentCreateVM
     public int OrderId { get; set; }
 
     [Required]
-    [RegularExpression(
-        @"^(Cash|Card|E-Wallet)$",
-        ErrorMessage = "Choose Cash, Card, or E-Wallet.")]
+    [RegularExpression(@"^(Cash|Card|E-Wallet)$", ErrorMessage = "Choose Cash, Card, or E-Wallet.")]
     public string PaymentMethod { get; set; } = string.Empty;
 }
 
@@ -284,8 +326,7 @@ public class FoodCatalogVM : IValidatableObject
     [Range(typeof(decimal), "0", "9999.99")]
     public decimal? MaxPrice { get; set; }
 
-    [RegularExpression(@"^(name|price|newest)$",
-        ErrorMessage = "Sort must be name, price, or newest.")]
+    [RegularExpression(@"^(name|price|newest)$", ErrorMessage = "Sort must be name, price, or newest.")]
     public string SortBy { get; set; } = "name";
 
     [Range(1, int.MaxValue)]
@@ -295,27 +336,15 @@ public class FoodCatalogVM : IValidatableObject
     public int PageSize { get; set; } = 10;
 
     public int TotalItems { get; set; }
-
-    public int TotalPages =>
-        PageSize > 0
-            ? (int)Math.Ceiling((double)TotalItems / PageSize)
-            : 0;
-
+    public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalItems / PageSize) : 0;
     public List<CategoryOptionVM> Categories { get; set; } = new();
     public List<FoodCatalogItemVM> Items { get; set; } = new();
     public List<FoodCatalogItemVM> TopSelling { get; set; } = new();
 
-    public IEnumerable<ValidationResult> Validate(
-        ValidationContext validationContext)
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (MinPrice.HasValue &&
-            MaxPrice.HasValue &&
-            MinPrice.Value > MaxPrice.Value)
-        {
-            yield return new ValidationResult(
-                "Minimum price cannot be greater than maximum price.",
-                new[] { nameof(MinPrice), nameof(MaxPrice) });
-        }
+        if (MinPrice.HasValue && MaxPrice.HasValue && MinPrice.Value > MaxPrice.Value)
+            yield return new ValidationResult("Minimum price cannot be greater than maximum price.", new[] { nameof(MinPrice), nameof(MaxPrice) });
     }
 }
 
@@ -333,57 +362,35 @@ public class FoodCatalogItemVM
 
 public sealed class AllowedImageFilesAttribute : ValidationAttribute
 {
-    private static readonly HashSet<string> AllowedExtensions =
-        new(StringComparer.OrdinalIgnoreCase)
-        {
-            ".jpg", ".jpeg", ".png", ".webp"
-        };
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp"
+    };
 
     public int MaxFiles { get; set; } = 5;
     public int MaxFileSizeMB { get; set; } = 5;
 
     public AllowedImageFilesAttribute()
     {
-        ErrorMessage =
-            "Upload valid JPG, JPEG, PNG, or WEBP images within the file size limit.";
+        ErrorMessage = "Upload valid JPG, JPEG, PNG, or WEBP images within the file size limit.";
     }
 
-    protected override ValidationResult? IsValid(
-        object? value,
-        ValidationContext validationContext)
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
         if (value is not IEnumerable<IFormFile> files)
-        {
             return ValidationResult.Success;
-        }
 
-        var uploadedFiles = files
-            .Where(file => file is not null && file.Length > 0)
-            .ToList();
-
+        var uploadedFiles = files.Where(file => file is not null && file.Length > 0).ToList();
         if (uploadedFiles.Count > MaxFiles)
-        {
-            return new ValidationResult(
-                $"Upload no more than {MaxFiles} image file(s).");
-        }
+            return new ValidationResult($"Upload no more than {MaxFiles} image file(s).");
 
         var maxBytes = (long)MaxFileSizeMB * 1024 * 1024;
-
         foreach (var file in uploadedFiles)
         {
-            var extension = Path.GetExtension(file.FileName);
-
-            if (!AllowedExtensions.Contains(extension))
-            {
-                return new ValidationResult(
-                    "Only JPG, JPEG, PNG, and WEBP images are allowed.");
-            }
-
+            if (!AllowedExtensions.Contains(Path.GetExtension(file.FileName)))
+                return new ValidationResult("Only JPG, JPEG, PNG, and WEBP images are allowed.");
             if (file.Length > maxBytes)
-            {
-                return new ValidationResult(
-                    $"Each image must be no larger than {MaxFileSizeMB} MB.");
-            }
+                return new ValidationResult($"Each image must be no larger than {MaxFileSizeMB} MB.");
         }
 
         return ValidationResult.Success;
