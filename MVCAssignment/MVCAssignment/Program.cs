@@ -1,12 +1,12 @@
-using Microsoft.AspNetCore.Authentication.Cookies;
-
-global using MVCAssignment.Models;
 global using Microsoft.EntityFrameworkCore;
+global using MVCAssignment.Models;
+using Microsoft.AspNetCore.Authentication.Cookies;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSqlServer<DB>($@"
-    Data Source=(LocalDB)\MSSQLLocalDB;
+    Data Source=(LocalDB)\MSSQLLocalDB;global using MVCAssignment.Models;
+
     AttachDbFilename={builder.Environment.ContentRootPath}\AssignmentDB.mdf;
 ");
 
