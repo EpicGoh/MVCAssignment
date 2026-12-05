@@ -98,28 +98,38 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     public async Task<IActionResult> Create(
         CancellationToken cancellationToken)
     {
-        var vm = new FoodItemInsertVM();
+        var vm = new FoodItemInsertVM
+        {
+            Id = await GetNextFoodItemIdAsync(cancellationToken) ?? string.Empty
+        };
 
-        await PopulateCategories(
-            vm.Categories,
-            cancellationToken);
+        if (string.IsNullOrEmpty(vm.Id))
+        {
+            TempData["Error"] =
+                "No food-item IDs are available. The F001–F999 range is full.";
 
+            return RedirectToAction(nameof(Index));
+        }
+
+        await PopulateCategories(vm.Categories, cancellationToken);
         return View(vm);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(
-     FoodItemInsertVM vm,
-     CancellationToken cancellationToken)
+        FoodItemInsertVM vm,
+        CancellationToken cancellationToken)
     {
-        if (await db.FoodItems.AnyAsync(
-                item => item.Id == vm.Id,
-                cancellationToken))
+        // Generate the ID on the server rather than trusting a browser-submitted ID.
+        vm.Id = await GetNextFoodItemIdAsync(cancellationToken) ?? string.Empty;
+        ModelState.Remove(nameof(vm.Id));
+
+        if (string.IsNullOrEmpty(vm.Id))
         {
             ModelState.AddModelError(
                 nameof(vm.Id),
-                "This food-item ID already exists.");
+                "No food-item IDs are available. The F001–F999 range is full.");
         }
 
         var category = await db.Categories.FirstOrDefaultAsync(
@@ -143,7 +153,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         var item = new FoodItem
         {
-            Id = vm.Id.Trim(),
+            Id = vm.Id,
             CategoryId = vm.CategoryId,
             Category = category!,
             Name = vm.Name.Trim(),
@@ -155,8 +165,6 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         try
         {
-            // AddPhotos saves the image files and adds FoodItemPhoto entities
-            // to item.Photos. Save the food item and its photos afterward.
             await AddPhotos(item, vm.Photos, cancellationToken);
 
             db.FoodItems.Add(item);
@@ -164,7 +172,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         }
         catch (InvalidDataException ex)
         {
-            // Remove any image files already saved before a later photo failed.
+            // Remove image files saved before a later photo failed.
             foreach (var photo in item.Photos)
             {
                 try
@@ -172,7 +180,9 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                     var diskPath = GetFoodPhotoDiskPath(photo.ImagePath);
 
                     if (System.IO.File.Exists(diskPath))
+                    {
                         System.IO.File.Delete(diskPath);
+                    }
                 }
                 catch (InvalidDataException)
                 {
@@ -185,8 +195,33 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             return View(vm);
         }
 
-        TempData["Success"] = "Food item created successfully.";
+        TempData["Success"] = $"Food item {item.Id} created successfully.";
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<string?> GetNextFoodItemIdAsync(
+        CancellationToken cancellationToken)
+    {
+        var existingIds = await db.FoodItems
+            .AsNoTracking()
+            .Select(item => item.Id)
+            .ToListAsync(cancellationToken);
+
+        var usedIds = existingIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        for (var number = 1; number <= 999; number++)
+        {
+            var candidate = $"F{number:000}";
+
+            if (!usedIds.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
     }
 
     [HttpGet]
@@ -200,7 +235,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                 foodItem => foodItem.Id == id,
                 cancellationToken);
 
-        if (item == null)
+        if (item is null)
         {
             return NotFound();
         }
@@ -215,18 +250,19 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             StockQty = item.StockQty,
 
             ExistingPhotos = item.Photos
-        .OrderBy(photo => photo.DisplayOrder)
-        .Select(photo => new FoodItemPhotoEditVM
-        {
-            PhotoId = photo.PhotoId,
-            ImagePath = photo.ImagePath
-        })
-        .ToList()
+                .OrderBy(photo => photo.DisplayOrder)
+                .Select(photo => new FoodItemPhotoEditVM
+                {
+                    PhotoId = photo.PhotoId,
+                    ImagePath = photo.ImagePath
+                })
+                .ToList()
         };
 
         await PopulateCategories(
             vm.Categories,
-            cancellationToken);
+            cancellationToken,
+            item.CategoryId);
 
         return View(vm);
     }
@@ -234,12 +270,14 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(
-     string id,
-     FoodItemUpdateVM vm,
-     CancellationToken cancellationToken)
+        string id,
+        FoodItemUpdateVM vm,
+        CancellationToken cancellationToken)
     {
         if (id != vm.Id)
+        {
             return BadRequest();
+        }
 
         var item = await db.FoodItems
             .Include(foodItem => foodItem.Photos)
@@ -248,10 +286,14 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                 cancellationToken);
 
         if (item is null)
+        {
             return NotFound();
+        }
 
         var categoryExists = await db.Categories.AnyAsync(
-            category => category.Id == vm.CategoryId && category.IsActive,
+            category =>
+                category.Id == vm.CategoryId &&
+                category.IsActive,
             cancellationToken);
 
         if (!categoryExists)
@@ -263,9 +305,11 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         if (!ModelState.IsValid)
         {
-            await PopulateCategories(vm.Categories, cancellationToken);
+            await PopulateCategories(
+                vm.Categories,
+                cancellationToken,
+                item.CategoryId);
 
-            // Repopulate saved photos so the Edit view can render them again.
             vm.ExistingPhotos = item.Photos
                 .OrderBy(photo => photo.DisplayOrder)
                 .Select(photo => new FoodItemPhotoEditVM
@@ -287,8 +331,6 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         try
         {
-            // This is the only place new uploads are processed.
-            // An empty Photos list is fine; existing photos remain unchanged.
             await AddPhotos(
                 item,
                 vm.Photos ?? new List<IFormFile>(),
@@ -299,7 +341,11 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         catch (InvalidDataException ex)
         {
             ModelState.AddModelError(nameof(vm.Photos), ex.Message);
-            await PopulateCategories(vm.Categories, cancellationToken);
+
+            await PopulateCategories(
+                vm.Categories,
+                cancellationToken,
+                item.CategoryId);
 
             vm.ExistingPhotos = item.Photos
                 .Where(photo => photo.PhotoId != 0)
@@ -318,7 +364,6 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         return RedirectToAction(nameof(Index));
     }
 
-
     [HttpGet]
     public async Task<IActionResult> Details(
         string id,
@@ -332,7 +377,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                 foodItem => foodItem.Id == id,
                 cancellationToken);
 
-        if (item == null)
+        if (item is null)
         {
             return NotFound();
         }
@@ -343,23 +388,30 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(
-    string id,
-    CancellationToken cancellationToken)
+        string id,
+        CancellationToken cancellationToken)
     {
         var item = await db.FoodItems
             .Include(foodItem => foodItem.Photos)
-            .FirstOrDefaultAsync(foodItem => foodItem.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(
+                foodItem => foodItem.Id == id,
+                cancellationToken);
 
         if (item is null)
+        {
             return NotFound();
+        }
 
         var isInAnOrder = await db.OrderFoodItems
-            .AnyAsync(orderItem => orderItem.FoodItemId == id, cancellationToken);
+            .AnyAsync(
+                orderItem => orderItem.FoodItemId == id,
+                cancellationToken);
 
         if (isInAnOrder)
         {
             TempData["Error"] =
                 "This food item is referenced by an order and cannot be deleted.";
+
             return RedirectToAction(nameof(Index));
         }
 
@@ -377,7 +429,9 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                 var diskPath = GetFoodPhotoDiskPath(imagePath);
 
                 if (System.IO.File.Exists(diskPath))
+                {
                     System.IO.File.Delete(diskPath);
+                }
             }
             catch (InvalidDataException)
             {
@@ -400,8 +454,8 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             .Where(photo => photo.FoodItemId == id)
             .ToListAsync(cancellationToken);
 
-        if (request == null ||
-            request.PhotoIds == null ||
+        if (request is null ||
+            request.PhotoIds is null ||
             request.PhotoIds.Count != photos.Count ||
             request.PhotoIds.Distinct().Count() != request.PhotoIds.Count ||
             !request.PhotoIds.All(photoId =>
@@ -413,13 +467,10 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             });
         }
 
-        for (var index = 0;
-             index < request.PhotoIds.Count;
-             index++)
+        for (var index = 0; index < request.PhotoIds.Count; index++)
         {
             var photo = photos.Single(
-                photo => photo.PhotoId ==
-                         request.PhotoIds[index]);
+                photo => photo.PhotoId == request.PhotoIds[index]);
 
             photo.DisplayOrder = index;
             photo.IsPrimary = index == 0;
@@ -447,16 +498,14 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                     itemPhoto.FoodItemId == id,
                 cancellationToken);
 
-        if (photo == null)
+        if (photo is null)
         {
             return NotFound();
         }
 
         try
         {
-            await RotatePhotoAsync(
-                photo.ImagePath,
-                cancellationToken);
+            await RotatePhotoAsync(photo.ImagePath, cancellationToken);
 
             return Ok(new
             {
@@ -496,13 +545,12 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                     itemPhoto.FoodItemId == id,
                 cancellationToken);
 
-        if (photo == null)
+        if (photo is null)
         {
             return NotFound();
         }
 
-        var diskPath = GetFoodPhotoDiskPath(
-            photo.ImagePath);
+        var diskPath = GetFoodPhotoDiskPath(photo.ImagePath);
 
         db.FoodItemPhotos.Remove(photo);
         await db.SaveChangesAsync(cancellationToken);
@@ -517,9 +565,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             .OrderBy(itemPhoto => itemPhoto.DisplayOrder)
             .ToListAsync(cancellationToken);
 
-        for (var index = 0;
-             index < remainingPhotos.Count;
-             index++)
+        for (var index = 0; index < remainingPhotos.Count; index++)
         {
             remainingPhotos[index].DisplayOrder = index;
             remainingPhotos[index].IsPrimary = index == 0;
@@ -556,13 +602,13 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         IEnumerable<IFormFile> files,
         CancellationToken cancellationToken)
     {
-        if (files == null)
+        if (files is null)
         {
             return;
         }
 
         var photosToAdd = files
-            .Where(file => file != null && file.Length > 0)
+            .Where(file => file is not null && file.Length > 0)
             .ToList();
 
         var existingPhotoCount = await db.FoodItemPhotos
@@ -606,11 +652,9 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             ".webp"
         };
 
-        var extension = Path.GetExtension(
-            file.FileName);
+        var extension = Path.GetExtension(file.FileName);
 
-        if (file.Length <= 0 ||
-            file.Length > maxFileSize)
+        if (file.Length <= 0 || file.Length > maxFileSize)
         {
             throw new InvalidDataException(
                 "Each image must be no larger than 5 MB.");
@@ -630,8 +674,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             input,
             cancellationToken);
 
-        image.Mutate(operation =>
-            operation.AutoOrient());
+        image.Mutate(operation => operation.AutoOrient());
 
         var folder = Path.Combine(
             environment.WebRootPath,
@@ -641,9 +684,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         Directory.CreateDirectory(folder);
 
         var fileName = $"{Guid.NewGuid():N}.jpg";
-        var diskPath = Path.Combine(
-            folder,
-            fileName);
+        var diskPath = Path.Combine(folder, fileName);
 
         await image.SaveAsJpegAsync(
             diskPath,
@@ -660,19 +701,15 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         string imagePath,
         CancellationToken cancellationToken)
     {
-        var diskPath = GetFoodPhotoDiskPath(
-            imagePath);
+        var diskPath = GetFoodPhotoDiskPath(imagePath);
 
-        await using var input =
-            System.IO.File.OpenRead(diskPath);
+        await using var input = System.IO.File.OpenRead(diskPath);
 
         using var image = await Image.LoadAsync(
             input,
             cancellationToken);
 
-        image.Mutate(operation =>
-            operation.Rotate(
-                RotateMode.Rotate90));
+        image.Mutate(operation => operation.Rotate(RotateMode.Rotate90));
 
         await image.SaveAsJpegAsync(
             diskPath,
@@ -683,16 +720,13 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             cancellationToken);
     }
 
-    private string GetFoodPhotoDiskPath(
-        string imagePath)
+    private string GetFoodPhotoDiskPath(string imagePath)
     {
-        var fileName = Path.GetFileName(
-            imagePath);
+        var fileName = Path.GetFileName(imagePath);
 
         if (string.IsNullOrWhiteSpace(fileName))
         {
-            throw new InvalidDataException(
-                "Invalid image path.");
+            throw new InvalidDataException("Invalid image path.");
         }
 
         var folder = Path.Combine(
@@ -711,8 +745,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
                 fullFolder,
                 StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException(
-                "Invalid image path.");
+            throw new InvalidDataException("Invalid image path.");
         }
 
         return fullPath;
@@ -720,7 +753,8 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
     private async Task PopulateCategories(
         List<CategoryOptionVM> categories,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? includeCategoryId = null)
     {
         categories.Clear();
 
@@ -728,27 +762,25 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             await db.Categories
                 .AsNoTracking()
                 .Where(category =>
-                    category.IsActive)
-                .OrderBy(category =>
-                    category.Name)
-                .Select(category =>
-                    new CategoryOptionVM
-                    {
-                        Id = category.Id,
-                        Name = category.Name
-                    })
+                    category.IsActive ||
+                    (includeCategoryId != null &&
+                     category.Id == includeCategoryId))
+                .OrderBy(category => category.Name)
+                .Select(category => new CategoryOptionVM
+                {
+                    Id = category.Id!,
+                    Name = category.Name!
+                })
                 .ToListAsync(cancellationToken));
     }
 
     private bool IsAjaxRequest()
     {
-        return Request.Headers["X-Requested-With"] ==
-               "XMLHttpRequest";
+        return Request.Headers["X-Requested-With"] == "XMLHttpRequest";
     }
 }
 
 public sealed class PhotoOrderRequest
 {
-    public List<int> PhotoIds { get; set; }
-        = new();
+    public List<int> PhotoIds { get; set; } = new();
 }

@@ -75,7 +75,7 @@ public class FoodItemInsertVM
     [AllowedImageFiles]
     public List<IFormFile> Photos { get; set; } = new();
 
-    // Populate this list in the controller for the category dropdown.
+    // Populated by the controller for the category dropdown.
     public List<CategoryOptionVM> Categories { get; set; } = new();
 }
 
