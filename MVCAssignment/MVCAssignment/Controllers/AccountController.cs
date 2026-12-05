@@ -1,9 +1,13 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MVCAssignment.Models;
 using System.Globalization;
+using System.Security.Claims;
 
 namespace MVCAssignment.Controllers;
 
@@ -15,8 +19,6 @@ public class AccountController(
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(1);
     private readonly IDataProtector captchaProtector =
         dataProtectionProvider.CreateProtector("MVCAssignment.Account.Captcha.v1");
-    private readonly IDataProtector accountCookieProtector =
-        dataProtectionProvider.CreateProtector("MVCAssignment.Account.Cookie.v1");
     private readonly PasswordHasher<User> passwordHasher = new();
 
     [HttpGet]
@@ -59,7 +61,8 @@ public class AccountController(
         var now = DateTime.UtcNow;
         if (user.LockedUntil.HasValue && user.LockedUntil.Value > now)
         {
-            var secondsRemaining = Math.Max(1, (int)Math.Ceiling((user.LockedUntil.Value - now).TotalSeconds));
+            var secondsRemaining = Math.Max(1,
+                (int)Math.Ceiling((user.LockedUntil.Value - now).TotalSeconds));
             ModelState.AddModelError(string.Empty,
                 $"This account is temporarily locked. Try again in {secondsRemaining} seconds.");
             SetCaptcha(vm);
@@ -97,29 +100,35 @@ public class AccountController(
         }
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
-        {
             user.PasswordHash = passwordHasher.HashPassword(user, vm.Password);
-        }
 
         user.FailedAttempts = 0;
         user.LockedUntil = null;
         await db.SaveChangesAsync(cancellationToken);
 
-        // The app does not currently register ASP.NET Core authentication middleware.
-        // Issue a protected account cookie here without changing existing startup code.
-        var cookieData = string.Join("|",
-            user.UserId.ToString(CultureInfo.InvariantCulture),
-            user.Role ?? "Member",
-            DateTimeOffset.UtcNow.Add(vm.RememberMe ? TimeSpan.FromDays(30) : TimeSpan.FromHours(12)).ToUnixTimeSeconds()
-                .ToString(CultureInfo.InvariantCulture));
-        Response.Cookies.Append("MVCAssignment.Account", accountCookieProtector.Protect(cookieData),
-            new CookieOptions
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.UserId.ToString(CultureInfo.InvariantCulture)),
+            new(ClaimTypes.Name, user.Email ?? string.Empty),
+            new(ClaimTypes.Email, user.Email ?? string.Empty),
+            new(ClaimTypes.Role, user.Role ?? "Member"),
+            new("Username", user.Username ?? string.Empty),
+            new("ProfilePic", user.ProfilePic ?? string.Empty)
+        };
+        var identity = new ClaimsIdentity(
+            claims,
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+
+        await HttpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
             {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Lax,
-                IsEssential = true,
-                Expires = vm.RememberMe ? DateTimeOffset.UtcNow.AddDays(30) : null
+                IsPersistent = vm.RememberMe,
+                ExpiresUtc = DateTimeOffset.UtcNow.Add(
+                    vm.RememberMe ? TimeSpan.FromDays(30) : TimeSpan.FromHours(12)),
+                AllowRefresh = true
             });
 
         if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
@@ -144,22 +153,20 @@ public class AccountController(
     {
         ValidateCaptcha(vm.CaptchaAnswer, vm.CaptchaToken);
 
+        if (!ModelState.IsValid)
+        {
+            SetCaptcha(vm);
+            return View(vm);
+        }
+
         var email = vm.Email.Trim();
         var username = vm.Username.Trim();
 
-        if (ModelState.IsValid && await db.Users.AnyAsync(
-                user => user.Email == email,
-                cancellationToken))
-        {
+        if (await db.Users.AnyAsync(user => user.Email == email, cancellationToken))
             ModelState.AddModelError(nameof(vm.Email), "An account with this email already exists.");
-        }
 
-        if (ModelState.IsValid && await db.Users.AnyAsync(
-                user => user.Username == username,
-                cancellationToken))
-        {
+        if (await db.Users.AnyAsync(user => user.Username == username, cancellationToken))
             ModelState.AddModelError(nameof(vm.Username), "This username is already in use.");
-        }
 
         if (!ModelState.IsValid)
         {
@@ -195,11 +202,38 @@ public class AccountController(
         return RedirectToAction(nameof(Login));
     }
 
+    [HttpGet]
+    [Authorize]
+    public async Task<IActionResult> Details(CancellationToken cancellationToken = default)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userId, out var id))
+            return Challenge();
+
+        var user = await db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(account => account.UserId == id, cancellationToken);
+
+        if (user is null)
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        return View(new AccountDetailsVM
+        {
+            Username = user.Username ?? string.Empty,
+            Email = user.Email ?? string.Empty,
+            Role = user.Role ?? "Member",
+            ProfilePic = user.ProfilePic
+        });
+    }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public IActionResult Logout()
+    public async Task<IActionResult> Logout()
     {
-        Response.Cookies.Delete("MVCAssignment.Account");
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         return RedirectToAction("Index", "Home");
     }
 
