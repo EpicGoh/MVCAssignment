@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MVCAssignment.Models;
 
@@ -14,6 +15,12 @@ public class AccountLoginVM
     public string Password { get; set; } = string.Empty;
 
     public bool RememberMe { get; set; }
+
+    [Required(ErrorMessage = "Please complete the reCAPTCHA.")]
+    [FromForm(Name = "g-recaptcha-response")]
+    public string RecaptchaResponse { get; set; } = string.Empty;
+
+    public string RecaptchaSiteKey { get; set; } = string.Empty;
 }
 
 public class AccountRegisterVM
@@ -38,4 +45,10 @@ public class AccountRegisterVM
     [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
     [DataType(DataType.Password)]
     public string ConfirmPassword { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Please complete the reCAPTCHA.")]
+    [FromForm(Name = "g-recaptcha-response")]
+    public string RecaptchaResponse { get; set; } = string.Empty;
+
+    public string RecaptchaSiteKey { get; set; } = string.Empty;
 }

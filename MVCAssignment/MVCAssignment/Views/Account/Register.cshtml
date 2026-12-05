@@ -35,6 +35,10 @@
         </div>
         <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
     </div>
+    <div class="mb-3">
+        <div class="g-recaptcha" data-sitekey="@Model.RecaptchaSiteKey"></div>
+        <span asp-validation-for="RecaptchaResponse" class="text-danger"></span>
+    </div>
     <button type="submit" class="btn btn-primary">Register</button>
 </form>
 
@@ -42,6 +46,7 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
     <script>
         document.querySelectorAll('[data-toggle-password]').forEach(button => {
             button.addEventListener('click', () => {
