@@ -59,6 +59,31 @@
             @if (Model.StockQty <= 0)
             {
                 <p><span class="badge text-bg-danger">Sold out</span></p>
+
+                <div class="input-group quantity-stepper mb-3"
+                     style="max-width:180px">
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            aria-label="Decrease quantity"
+                            disabled>
+                        −
+                    </button>
+
+                    <input id="quantity"
+                           type="number"
+                           class="form-control text-center"
+                           value="0"
+                           disabled
+                           aria-label="Quantity" />
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            aria-label="Increase quantity"
+                            disabled>
+                        +
+                    </button>
+                </div>
+
                 <button type="button" class="btn btn-primary" disabled>
                     Add to cart
                 </button>
@@ -68,13 +93,31 @@
                 <p><strong>@Model.StockQty</strong> in stock</p>
 
                 <label for="quantity" class="form-label">Quantity</label>
-                <input id="quantity"
-                       type="number"
-                       class="form-control mb-3"
-                       value="1"
-                       min="1"
-                       max="@Model.StockQty"
-                       style="max-width:120px" />
+
+                <div class="input-group quantity-stepper mb-3"
+                     style="max-width:180px">
+                    <button type="button"
+                            class="btn btn-outline-secondary quantity-step"
+                            data-step="-1"
+                            aria-label="Decrease quantity">
+                        −
+                    </button>
+
+                    <input id="quantity"
+                           type="number"
+                           class="form-control text-center"
+                           value="1"
+                           min="1"
+                           max="@Model.StockQty"
+                           aria-label="Quantity" />
+
+                    <button type="button"
+                            class="btn btn-outline-secondary quantity-step"
+                            data-step="1"
+                            aria-label="Increase quantity">
+                        +
+                    </button>
+                </div>
 
                 <button type="button" class="btn btn-primary">
                     Add to cart
@@ -115,21 +158,6 @@
     }
 </style>
 
-<script>
-    document.querySelectorAll(".food-thumbnail-button").forEach(button => {
-        button.addEventListener("click", () => {
-            const mainImage = document.getElementById("mainFoodImage");
-            mainImage.src = button.dataset.image;
-        });
-    });
-
-    const quantityInput = document.getElementById("quantity");
-
-    if (quantityInput) {
-        quantityInput.addEventListener("input", () => {
-            const max = Number(quantityInput.max);
-            const quantity = Number(quantityInput.value) || 1;
-            quantityInput.value = Math.min(max, Math.max(1, quantity));
-        });
-    }
-</script>
+@section Scripts {
+    <script src="~/js/customer-details.js" asp-append-version="true"></script>
+}
