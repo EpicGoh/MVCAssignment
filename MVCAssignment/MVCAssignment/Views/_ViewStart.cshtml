@@ -1,7 +1,7 @@
 ﻿@{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
 
-    Layout = controller is "Category" or "FoodItem"
+    Layout = controller is "Category" or "FoodItem" or "Admin"
         ? "_AdminLayout"
         : "_CustomerLayout";
 }
