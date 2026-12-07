@@ -1,0 +1,177 @@
+﻿@model IEnumerable<CartItem>
+
+@{
+    var cartItems = Model.ToList();
+    var grandTotal = cartItems.Sum(item => item.Subtotal);
+}
+
+@if (cartItems.Count == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <h2 class="h4">Your cart is empty</h2>
+            <p class="text-muted">Browse the menu and add something you like.</p>
+            <a class="btn btn-primary"
+               asp-controller="Home"
+               asp-action="Index">
+                Browse menu
+            </a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Food item</th>
+                            <th scope="col" class="text-end">Unit price</th>
+                            <th scope="col">Quantity</th>
+                            <th scope="col" class="text-end">Subtotal</th>
+                            <th scope="col">Notes</th>
+                            <th scope="col">
+                                <span class="visually-hidden">Actions</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in cartItems)
+                        {
+                            var maxAllowed = Math.Clamp(item.MaxAllowed, 0, 10);
+
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@item.FoodItem.Name</div>
+                                    <small class="text-muted">@item.FoodItem.Id</small>
+                                </td>
+
+                                <td class="text-end">
+                                    @item.FoodItem.Price.ToString("C")
+                                </td>
+
+                                <td>
+                                    @if (maxAllowed > 0)
+                                    {
+                                        <form asp-controller="Cart"
+                                              asp-action="UpdateCart"
+                                              method="post"
+                                              data-ajax="true"
+                                              data-ajax-update="#target">
+                                            <input type="hidden"
+                                                   name="foodItemId"
+                                                   value="@item.FoodItem.Id" />
+
+                                            <select name="quantity"
+                                                    class="form-select"
+                                                    aria-label="Quantity for @item.FoodItem.Name">
+                                                @for (var quantity = 1; quantity <= maxAllowed; quantity++)
+                                                {
+                                                    if (quantity == item.Quantity)
+                                                    {
+                                                        <option value="@quantity" selected>@quantity</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="@quantity">@quantity</option>
+                                                    }
+                                                }
+                                            </select>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-danger">Out of stock</span>
+                                    }
+                                </td>
+
+                                <td class="text-end fw-semibold">
+                                    @item.Subtotal.ToString("C")
+                                </td>
+
+                                <td>
+                                    <form asp-controller="Cart"
+                                          asp-action="UpdateModifiers"
+                                          method="post"
+                                          data-ajax="true"
+                                          data-ajax-update="#target">
+                                        <input type="hidden"
+                                               name="foodItemId"
+                                               value="@item.FoodItem.Id" />
+                                        <input type="text"
+                                               name="modifiers"
+                                               class="form-control modifiers"
+                                               maxlength="500"
+                                               value="@item.Modifiers"
+                                               placeholder="e.g. no onions"
+                                               aria-label="Notes for @item.FoodItem.Name" />
+                                    </form>
+                                </td>
+
+                                <td class="text-end">
+                                    <form asp-controller="Cart"
+                                          asp-action="RemoveFromCart"
+                                          method="post"
+                                          data-ajax="true"
+                                          data-ajax-update="#target">
+                                        <input type="hidden"
+                                               name="foodItemId"
+                                               value="@item.FoodItem.Id" />
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                type="submit">
+                                            Remove
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="3" class="text-end">Total</th>
+                            <th class="text-end">@grandTotal.ToString("C")</th>
+                            <th colspan="2"></th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mt-4">
+                <form asp-controller="Cart"
+                      asp-action="ClearCart"
+                      method="post"
+                      data-ajax="true"
+                      data-ajax-update="#target">
+                    <button class="btn btn-outline-danger" type="submit">
+                        Clear cart
+                    </button>
+                </form>
+
+                @if (User.Identity?.IsAuthenticated == true && User.IsInRole("Member"))
+                {
+                    <a class="btn btn-success"
+                       asp-controller="Order"
+                       asp-action="Checkout">
+                        Proceed to checkout
+                    </a>
+                }
+                else
+                {
+                    <div class="text-end">
+                        <p class="text-muted mb-2">
+                            Log in with a member account to proceed to checkout.
+                        </p>
+                        <a class="btn btn-primary"
+                           asp-controller="Account"
+                           asp-action="Login"
+                           asp-route-returnUrl="@Url.Action("Checkout", "Order")">
+                            Log in to checkout
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}

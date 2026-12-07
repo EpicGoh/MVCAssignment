@@ -1,0 +1,80 @@
+﻿@model IEnumerable<CartItem>
+
+@{
+    ViewData["Title"] = "Shopping Cart";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="mb-1">Shopping Cart</h1>
+        <p class="text-muted mb-0">Review your items before checkout.</p>
+    </div>
+
+    <a class="btn btn-outline-secondary"
+       asp-controller="Home"
+       asp-action="Index">
+        Continue shopping
+    </a>
+</div>
+
+<div id="target" aria-live="polite">
+    <partial name="_ShoppingCart" model="Model" />
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const target = document.getElementById("target");
+
+            if (!target) {
+                return;
+            }
+
+            // Submit quantity and note forms when their values change.
+            target.addEventListener("change", event => {
+                const form = event.target.closest("form[data-ajax='true']");
+
+                if (form && event.target.matches("select, input.modifiers")) {
+                    form.requestSubmit();
+                }
+            });
+
+            // Submit cart forms asynchronously and replace the requested target.
+            target.addEventListener("submit", async event => {
+                const form = event.target.closest("form[data-ajax='true']");
+
+                if (!form) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                const updateTarget = document.querySelector(
+                    form.dataset.ajaxUpdate || "#target");
+
+                if (!updateTarget) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: (form.method || "POST").toUpperCase(),
+                        body: new FormData(form),
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest"
+                        }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error("The cart could not be updated.");
+                    }
+
+                    updateTarget.innerHTML = await response.text();
+                } catch (error) {
+                    console.error(error);
+                    window.location.reload();
+                }
+            });
+        })();
+    </script>
+}
