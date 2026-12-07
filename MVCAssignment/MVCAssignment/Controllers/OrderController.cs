@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MVCAssignment.Models;
+using System.Globalization;
 
 namespace MVCAssignment.Controllers;
 
@@ -10,7 +11,7 @@ namespace MVCAssignment.Controllers;
 public class OrderController(DB db, Helper hp) : Controller
 {
     private const int MaxQuantity = 10;
-
+    private static readonly string[] OrderTypes = ["Eat-in", "Takeout"];
     private static readonly string[] OrderStatuses =
     [
         "Pending",
@@ -78,6 +79,9 @@ public class OrderController(DB db, Helper hp) : Controller
             return RedirectToAction("ShoppingCart", "Cart");
         }
 
+        // CHANGED (1 of 3): read the notes typed in the cart (foodItemId -> text)
+        var modifiers = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+
         await using var transaction =
             await db.Database.BeginTransactionAsync(cancellationToken);
 
@@ -141,7 +145,9 @@ public class OrderController(DB db, Helper hp) : Controller
                 FoodItemId = product.Id,
                 FoodItem = product,
                 Quantity = quantity,
-                UnitPrice = product.Price
+                UnitPrice = product.Price,
+                // CHANGED (2 of 3): save this item's note on the order line
+                Modifiers = modifiers.GetValueOrDefault(foodItemId)
             });
         }
 
@@ -160,6 +166,9 @@ public class OrderController(DB db, Helper hp) : Controller
         await transaction.CommitAsync(cancellationToken);
 
         hp.SetCart();
+
+        // CHANGED (3 of 3): clear the notes now that they are saved on the order
+        HttpContext.Session.Remove("CartModifiers");
 
         return RedirectToAction(
             nameof(OrderComplete),
@@ -194,47 +203,133 @@ public class OrderController(DB db, Helper hp) : Controller
     }
 
     // GET: Order/Order
-    // Members see their own orders; admins can see all orders.
+    // Members see only their own orders; admins see all orders.
     [HttpGet]
     public async Task<IActionResult> Order(
         string? status,
-        CancellationToken cancellationToken)
+        string? orderType,
+        DateTime? afterDate,
+        DateTime? beforeDate,
+        decimal? minTotal,
+        decimal? maxTotal,
+        string? sort,
+        string? dir,
+        int page = 1,
+        CancellationToken cancellationToken = default)
     {
-        if (!string.IsNullOrWhiteSpace(status) &&
-            !OrderStatuses.Contains(status))
-        {
-            return BadRequest();
-        }
+        status = string.IsNullOrWhiteSpace(status) ? null : status;
+        orderType = string.IsNullOrWhiteSpace(orderType) ? null : orderType;
 
-        var m = db.Orders
+        if (status is not null && !OrderStatuses.Contains(status))
+            return BadRequest();
+
+        if (orderType is not null && !OrderTypes.Contains(orderType))
+            return BadRequest();
+
+        // (1) Searching ------------------------
+        var searched = db.Orders
             .AsNoTracking()
+            .Include(order => order.User)
             .Include(order => order.Items)
-            .ThenInclude(item => item.FoodItem)
             .Include(order => order.Payment)
             .AsQueryable();
 
+        // Admins see every order, members only their own
         if (!User.IsInRole("Admin"))
         {
             if (!TryGetUserId(out var userId))
                 return Challenge();
 
-            m = m.Where(order => order.UserId == userId);
+            searched = searched.Where(order => order.UserId == userId);
         }
 
-        if (!string.IsNullOrWhiteSpace(status))
-            m = m.Where(order => order.OrderStatus == status);
+        if (status is not null)
+            searched = searched.Where(order => order.OrderStatus == status);
 
-        ViewBag.Status = status;
+        if (orderType is not null)
+            searched = searched.Where(order => order.OrderType == orderType);
 
-        var orders = await m
-            .OrderByDescending(order => order.OrderDate)
+        // Dates are picked in local time, but stored in UTC
+        if (afterDate.HasValue)
+        {
+            var from = DateTime.SpecifyKind(afterDate.Value.Date, DateTimeKind.Local)
+                .ToUniversalTime();
+            searched = searched.Where(order => order.OrderDate >= from);
+        }
+
+        if (beforeDate.HasValue)
+        {
+            // Include the whole "before" day
+            var to = DateTime.SpecifyKind(beforeDate.Value.Date.AddDays(1), DateTimeKind.Local)
+                .ToUniversalTime();
+            searched = searched.Where(order => order.OrderDate < to);
+        }
+
+        // If min is bigger than max, swap them
+        if (minTotal.HasValue && maxTotal.HasValue && minTotal > maxTotal)
+            (minTotal, maxTotal) = (maxTotal, minTotal);
+
+        if (minTotal.HasValue)
+            searched = searched.Where(order => order.TotalAmount >= minTotal.Value);
+
+        if (maxTotal.HasValue)
+            searched = searched.Where(order => order.TotalAmount <= maxTotal.Value);
+
+        // (2) Sorting --------------------------
+        string[] sortKeys = ["Id", "Customer", "Date", "Type", "Status", "Items", "Total", "Method"];
+        sort = sortKeys.Contains(sort) ? sort : "Date";
+        dir = dir == "asc" ? "asc" : "des";
+        var desc = dir == "des";
+
+        IOrderedQueryable<Order> sorted = sort switch
+        {
+            "Id" => desc ? searched.OrderByDescending(o => o.OrderId)
+                         : searched.OrderBy(o => o.OrderId),
+            "Customer" => desc ? searched.OrderByDescending(o => o.User.Username)
+                               : searched.OrderBy(o => o.User.Username),
+            "Type" => desc ? searched.OrderByDescending(o => o.OrderType)
+                           : searched.OrderBy(o => o.OrderType),
+            "Status" => desc ? searched.OrderByDescending(o => o.OrderStatus)
+                             : searched.OrderBy(o => o.OrderStatus),
+            "Items" => desc ? searched.OrderByDescending(o => o.Items.Sum(i => i.Quantity))
+                            : searched.OrderBy(o => o.Items.Sum(i => i.Quantity)),
+            "Total" => desc ? searched.OrderByDescending(o => o.TotalAmount)
+                            : searched.OrderBy(o => o.TotalAmount),
+            "Method" => desc ? searched.OrderByDescending(o => o.Payment.PaymentMethod)
+                             : searched.OrderBy(o => o.Payment.PaymentMethod),
+            _ => desc ? searched.OrderByDescending(o => o.OrderDate)
+                      : searched.OrderBy(o => o.OrderDate)
+        };
+
+        // (3) Paging ---------------------------
+        const int pageSize = 10;
+
+        var totalCount = await searched.CountAsync(cancellationToken);
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        page = Math.Clamp(page, 1, totalPages);
+
+        var m = await sorted
+            .ThenByDescending(o => o.OrderId)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        // AJAX request from the filter script: send only the list
-        if (Request.IsAjax()) return PartialView("_OrderList", orders);
+        // Values the views need to redraw the form, headers and pager
+        ViewBag.Status = status;
+        ViewBag.OrderType = orderType;
+        ViewBag.AfterDate = afterDate?.ToString("yyyy-MM-dd");
+        ViewBag.BeforeDate = beforeDate?.ToString("yyyy-MM-dd");
+        ViewBag.MinTotal = minTotal?.ToString(CultureInfo.InvariantCulture);
+        ViewBag.MaxTotal = maxTotal?.ToString(CultureInfo.InvariantCulture);
+        ViewBag.Sort = sort;
+        ViewBag.Dir = dir;
+        ViewBag.Page = page;
+        ViewBag.TotalPages = totalPages;
 
-        // Normal request: send the full page
-        return View("Index", orders);
+        if (Request.IsAjax())
+            return PartialView("_OrderList", m);
+
+        return View("Index", m);    
     }
 
     // GET: Order/OrderDetail

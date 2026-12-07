@@ -92,36 +92,41 @@
             {
                 <p><strong>@Model.StockQty</strong> in stock</p>
 
-                <label for="quantity" class="form-label">Quantity</label>
+                <form asp-controller="Cart" asp-action="AddToCart" method="post">
+                    <input type="hidden" name="foodItemId" value="@Model.Id" />
 
-                <div class="input-group quantity-stepper mb-3"
-                     style="max-width:180px">
-                    <button type="button"
-                            class="btn btn-outline-secondary quantity-step"
-                            data-step="-1"
-                            aria-label="Decrease quantity">
-                        −
+                    <label for="quantity" class="form-label">Quantity</label>
+
+                    <div class="input-group quantity-stepper mb-3"
+                         style="max-width:180px">
+                        <button type="button"
+                                class="btn btn-outline-secondary quantity-step"
+                                data-step="-1"
+                                aria-label="Decrease quantity">
+                            −
+                        </button>
+
+                        <input id="quantity"
+                               name="quantity"
+                               type="number"
+                               class="form-control text-center"
+                               value="1"
+                               min="1"
+                               max="@Math.Min(10, Model.StockQty)"
+                               aria-label="Quantity" />
+
+                        <button type="button"
+                                class="btn btn-outline-secondary quantity-step"
+                                data-step="1"
+                                aria-label="Increase quantity">
+                            +
+                        </button>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        Add to cart
                     </button>
-
-                    <input id="quantity"
-                           type="number"
-                           class="form-control text-center"
-                           value="1"
-                           min="1"
-                           max="@Model.StockQty"
-                           aria-label="Quantity" />
-
-                    <button type="button"
-                            class="btn btn-outline-secondary quantity-step"
-                            data-step="1"
-                            aria-label="Increase quantity">
-                        +
-                    </button>
-                </div>
-
-                <button type="button" class="btn btn-primary">
-                    Add to cart
-                </button>
+                </form>
             }
         </div>
     </div>

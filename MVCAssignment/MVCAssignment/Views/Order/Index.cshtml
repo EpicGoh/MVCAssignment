@@ -1,72 +1,109 @@
 ﻿@model IEnumerable<Order>
 
 @{
-    ViewData["Title"] = User.IsInRole("Admin") ? "All Orders" : "My Orders";
-    var orders = Model.ToList();
+    var isAdmin = User.IsInRole("Admin");
+
+    ViewData["Title"] = isAdmin ? "All Orders" : "My Orders";
+
     var selectedStatus = ViewBag.Status as string;
+    var selectedType = ViewBag.OrderType as string;
 }
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-    <div>
-        <h1 class="mb-1">@ViewData["Title"]</h1>
-        <p class="text-muted mb-0">
-            @(User.IsInRole("Admin") ? "View and manage customer orders." : "View your order history and status.")
-        </p>
-    </div>
+<div class="mb-3">
+    <h1 class="mb-1">@ViewData["Title"]</h1>
+    <p class="text-muted mb-0">
+        @(isAdmin ? "View and manage all customer orders." : "View your own order history and status.")
+    </p>
 </div>
 
-<form id="orderFilterForm"
+<form id="f"
       asp-controller="Order"
       asp-action="Order"
       method="get"
-      class="row g-2 align-items-end mb-3">
-    <div class="col-sm-6 col-md-4">
-        <label for="statusFilter" class="form-label">Filter by status</label>
-        <select id="statusFilter" name="status" class="form-select">
-            <option value="">All statuses</option>
-            @foreach (var status in new[] { "Pending", "Preparing", "Ready", "Completed", "Cancelled" })
-            {
-                if (selectedStatus == status)
+      class="mb-3">
+
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+            <label for="afterDate" class="form-label fw-semibold">After Date</label>
+            <input id="afterDate" name="afterDate" type="date"
+                   class="form-control" value="@ViewBag.AfterDate" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label for="beforeDate" class="form-label fw-semibold">Before Date</label>
+            <input id="beforeDate" name="beforeDate" type="date"
+                   class="form-control" value="@ViewBag.BeforeDate" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label for="minTotal" class="form-label fw-semibold">Min Total</label>
+            <input id="minTotal" name="minTotal" type="number" step="0.01" min="0"
+                   class="form-control" placeholder="Min Total" value="@ViewBag.MinTotal" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label for="maxTotal" class="form-label fw-semibold">Max Total</label>
+            <input id="maxTotal" name="maxTotal" type="number" step="0.01" min="0"
+                   class="form-control" placeholder="Max Total" value="@ViewBag.MaxTotal" />
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label for="orderType" class="form-label fw-semibold">Order Type</label>
+            <select id="orderType" name="orderType" class="form-select">
+                <option value="">All Types</option>
+                @foreach (var type in new[] { "Eat-in", "Takeout" })
                 {
-                    <option value="@status" selected>@status</option>
+                    <option value="@type" selected="@(selectedType == type)">@type</option>
                 }
-                else
+            </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+            <label for="status" class="form-label fw-semibold">Order Status</label>
+            <select id="status" name="status" class="form-select">
+                <option value="">All Statuses</option>
+                @foreach (var status in new[] { "Pending", "Preparing", "Ready", "Completed", "Cancelled" })
                 {
-                    <option value="@status">@status</option>
+                    <option value="@status" selected="@(selectedStatus == status)">@status</option>
                 }
-            }
-        </select>
+            </select>
+        </div>
     </div>
-    <div class="col-auto">
-        <button class="btn btn-outline-primary" type="submit">Filter</button>
+
+    <div class="mt-2 d-flex align-items-center gap-2">
+        <button class="btn btn-primary" type="submit">Search</button>
+        <a class="btn btn-danger" asp-controller="Order" asp-action="Order">Reset</a>
+        <span id="loader" style="display:none">Loading...</span>
     </div>
 </form>
 
-<div id="orderResults" aria-live="polite">
-    <partial name="_OrderList" model="orders" />
+<div id="target">
+    <partial name="_OrderList" model="Model" />
 </div>
 
 @section Scripts {
+    <style>
+        #target th a.asc::after {
+            content: " ▲";
+        }
+
+        #target th a.des::after {
+            content: " ▼";
+        }
+    </style>
+
     <script>
-        (() => {
-            const form = document.getElementById("orderFilterForm");
-            const results = document.getElementById("orderResults");
-            const statusFilter = document.getElementById("statusFilter");
+        document.addEventListener("DOMContentLoaded", () => {
+            const form = document.getElementById("f");
+            const target = document.getElementById("target");
+            const results = target;
+            const loader = document.getElementById("loader");
 
-            if (!form || !results) return;
+            if (!(form instanceof HTMLFormElement) || !results) return;
 
-            statusFilter.addEventListener("change", () => form.requestSubmit());
-
-            form.addEventListener("submit", async event => {
-                event.preventDefault();
-
-                const url = new URL(form.action, window.location.origin);
-                const formData = new FormData(form);
-
-                for (const [key, value] of formData.entries()) {
-                    if (value) url.searchParams.set(key, value);
-                    else url.searchParams.delete(key);
-                }
+            // Ask the server for the grid (AJAX) and swap it into #target
+            async function load(url = new URL(window.location.href)) {
+                if (loader) loader.style.display = "inline";
 
                 try {
                     const response = await fetch(url, {
@@ -79,9 +116,55 @@
                     window.history.replaceState({}, "", url);
                 } catch (error) {
                     console.error(error);
-                    window.location.assign(url);
+                    window.location.assign(url);   // fall back to a normal page load
+                } finally {
+                    if (loader) loader.style.display = "none";
+                }
+            }
+
+            // Search button / Enter key (the hidden sort fields come along too)
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+
+                const url = new URL(form.action, window.location.origin);
+
+                for (const [key, value] of new FormData(form).entries()) {
+                    if (typeof value === "string" && value) url.searchParams.set(key, value);
+                }
+
+                load(url);
+            });
+
+            // Column headings and pager links inside the partial
+            results.addEventListener("click", event => {
+                const link = event.target instanceof Element
+                    ? event.target.closest("a.js-nav")
+                    : null;
+
+                if (!(link instanceof HTMLAnchorElement)) return;
+
+                event.preventDefault();
+                load(new URL(link.href, window.location.origin));
+            });
+
+            // Dropdowns and dates search straight away
+            form.addEventListener("change", event => {
+                if (event.target instanceof Element &&
+                    event.target.matches("select, input[type=date]")) {
+                    form.requestSubmit();
                 }
             });
-        })();
+
+            // Totals search after a short pause in typing
+            let timer = 0;
+
+            form.addEventListener("input", event => {
+                if (event.target instanceof Element &&
+                    event.target.matches("#minTotal, #maxTotal")) {
+                    clearTimeout(timer);
+                    timer = setTimeout(() => form.requestSubmit(), 500);
+                }
+            });
+        });
     </script>
 }

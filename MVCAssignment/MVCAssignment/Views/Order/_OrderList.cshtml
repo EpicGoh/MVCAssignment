@@ -1,64 +1,131 @@
 ﻿@model IEnumerable<Order>
 
 @{
-    var orders = Model.ToList();
+    var isAdmin = User.IsInRole("Admin");
+
+    // (sort key, heading text)
+    var fields = new List<(string Key, string Label)>
+    {
+        ("Id", "Order No."),
+        ("Date", "Date"),
+        ("Type", "Type"),
+        ("Status", "Status"),
+        ("Items", "Items"),
+        ("Total", "Total"),
+        ("Method", "Payment Method"),
+    };
+
+    // Only admins see whose order it is
+    if (isAdmin) fields.Insert(1, ("Customer", "Customer"));
+
+    string sort = ViewBag.Sort as string ?? "Date";
+    string dir = ViewBag.Dir as string ?? "des";
+    int currentPage = ViewBag.Page is int p ? p : 1;
+    int totalPages = ViewBag.TotalPages is int tp ? tp : 1;
+
+    // Link that keeps every current search value
+    string PageUrl(int targetPage, string targetSort, string targetDir) =>
+        Url.Action("Order", "Order", new
+        {
+            status = ViewBag.Status as string,
+            orderType = ViewBag.OrderType as string,
+            afterDate = ViewBag.AfterDate as string,
+            beforeDate = ViewBag.BeforeDate as string,
+            minTotal = ViewBag.MinTotal as string,
+            maxTotal = ViewBag.MaxTotal as string,
+            sort = targetSort,
+            dir = targetDir,
+            page = targetPage
+        })!;
+
+    // Pager buttons: (text, page to go to, disabled?)
+    var before = new[] { ("First", 1, currentPage <= 1), ("Previous", currentPage - 1, currentPage <= 1) };
+    var after = new[] { ("Next", currentPage + 1, currentPage >= totalPages), ("Last", totalPages, currentPage >= totalPages) };
 }
 
-@if (orders.Count == 0)
+@* Keep the current sort when the search form is submitted *@
+<input type="hidden" name="sort" value="@sort" form="f" />
+<input type="hidden" name="dir" value="@dir" form="f" />
+
+@if (!Model.Any())
 {
-    <div class="card border-0 shadow-sm">
-        <div class="card-body text-center py-5">
-            <h2 class="h4">No orders found</h2>
-            <p class="text-muted mb-0">No orders match the current filter.</p>
-        </div>
-    </div>
+    <p class="text-center text-muted py-4">
+        @(isAdmin ? "No orders match the current search." : "You have no orders matching the current search.")
+    </p>
 }
 else
 {
-    <div class="card border-0 shadow-sm">
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table align-middle mb-0">
-                    <thead>
-                        <tr>
-                            <th>Order</th>
-                            <th>Date</th>
-                            <th>Type</th>
-                            <th>Status</th>
-                            <th class="text-end">Items</th>
-                            <th class="text-end">Total</th>
-                            <th>Payment</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var order in orders)
-                        {
-                            <tr>
-                                <td class="fw-semibold">#@order.OrderId</td>
-                                <td>@order.OrderDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
-                                <td>@order.OrderType</td>
-                                <td>
-                                    <span class="badge text-bg-secondary">
-                                        @(order.OrderStatus ?? "Unknown")
-                                    </span>
-                                </td>
-                                <td class="text-end">@order.Items.Sum(item => item.Quantity)</td>
-                                <td class="text-end">@order.TotalAmount.ToString("C")</td>
-                                <td>@(order.Payment?.PaymentStatus ?? "Unknown")</td>
-                                <td class="text-end">
-                                    <a class="btn btn-sm btn-outline-primary"
-                                       asp-controller="Order"
-                                       asp-action="OrderDetail"
-                                       asp-route-id="@order.OrderId">
-                                        Details
-                                    </a>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    <table class="table table-bordered table-sm align-middle">
+        <thead class="table-secondary">
+            <tr>
+                @foreach (var (key, label) in fields)
+                {
+                    string d = "asc";
+                    string c = "";
+
+                    if (key == sort)
+                    {
+                        d = dir == "des" ? "asc" : "des";
+                        c = dir;
+                    }
+
+                    <th class="@(key is "Items" or "Total" ? "text-end" : "")">
+                        <a class="js-nav link-dark @c"
+                           href="@PageUrl(1, key, d)">@label</a>
+                    </th>
+                }
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var order in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">#@order.OrderId</td>
+                    @if (isAdmin)
+                    {
+                        <td>@(order.User?.Username ?? "Unknown")</td>
+                    }
+                    <td>@order.OrderDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>@order.OrderType</td>
+                    <td>
+                        <span class="badge text-bg-secondary">@(order.OrderStatus ?? "Unknown")</span>
+                    </td>
+                    <td class="text-end">@order.Items.Sum(item => item.Quantity)</td>
+                    <td class="text-end">@order.TotalAmount.ToString("C")</td>
+                    <td>@(order.Payment?.PaymentMethod ?? "Unknown")</td>
+                    <td class="text-center">
+                        <a class="btn btn-sm btn-primary"
+                           asp-controller="Order"
+                           asp-action="OrderDetail"
+                           asp-route-id="@order.OrderId">
+                            Details
+                        </a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <nav aria-label="Order pages">
+        <ul class="pagination pagination-sm">
+            @foreach (var (text, target, disabled) in before)
+            {
+                <li class="page-item @(disabled ? "disabled" : "")">
+                    <a class="page-link js-nav" href="@PageUrl(target, sort, dir)">@text</a>
+                </li>
+            }
+
+            <li class="page-item active">
+                <span class="page-link">@currentPage</span>
+            </li>
+
+            @foreach (var (text, target, disabled) in after)
+            {
+                <li class="page-item @(disabled ? "disabled" : "")">
+                    <a class="page-link js-nav" href="@PageUrl(target, sort, dir)">@text</a>
+                </li>
+            }
+        </ul>
+    </nav>
 }
