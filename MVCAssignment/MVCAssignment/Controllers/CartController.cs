@@ -1,0 +1,137 @@
+﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MVCAssignment.Models;
+
+namespace MVCAssignment.Controllers;
+
+public class CartController(DB db, Helper hp) : Controller
+{
+    // GET: Cart/Index (default page when the cart tab is clicked)
+    public IActionResult Index()
+    {
+        return RedirectToAction("ShoppingCart");
+    }
+
+    // GET: Cart/ShoppingCart
+    public IActionResult ShoppingCart()
+    {
+        var cart = hp.GetCart();
+        var modifiers = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+
+        var m = db.FoodItems
+            .AsNoTracking()
+            .Where(f => cart.Keys.Contains(f.Id!))
+            .ToList()
+            .Select(f => new CartItem
+            {
+                FoodItem = f,
+                Quantity = cart[f.Id!],
+                Subtotal = f.Price * cart[f.Id!],
+                Modifiers = modifiers.GetValueOrDefault(f.Id!),
+                MaxAllowed = Math.Min(10, f.StockQty),
+            })
+            .ToList();
+
+        ViewBag.GrandTotal = m.Sum(c => c.Subtotal);
+
+        if (Request.IsAjax()) return PartialView("_ShoppingCart", m);
+
+        return View("Index", m);
+    }
+
+    // POST: Cart/AddToCart (menu page: plus/minus, then "Add to cart")
+    [HttpPost]
+    public IActionResult AddToCart(string foodItemId, int quantity)
+    {
+        var f = db.FoodItems.Find(foodItemId);
+        var limit = f == null ? 0 : Math.Min(10, f.StockQty);
+
+        // Unknown item, sold out, or nothing chosen: add nothing
+        if (f == null || limit < 1 || quantity < 1) return RedirectToAction("ShoppingCart");
+
+        var cart = hp.GetCart();
+
+        // One line per item: add to what is already there, up to the limit
+        cart[f.Id!] = Math.Min(cart.GetValueOrDefault(f.Id!) + quantity, limit);
+
+        hp.SetCart(cart);
+
+        return RedirectToAction("ShoppingCart");
+    }
+
+    // POST: Cart/UpdateCart (quantity box inside the cart)
+    [HttpPost]
+    public IActionResult UpdateCart(string foodItemId, int quantity)
+    {
+        var cart = hp.GetCart();
+
+        // Only items already in the cart can be updated
+        if (!cart.ContainsKey(foodItemId)) return RedirectToAction("ShoppingCart");
+
+        var f = db.FoodItems.Find(foodItemId);
+        var limit = f == null ? 0 : Math.Min(10, f.StockQty);
+
+        if (quantity >= 1 && limit >= 1)
+        {
+            cart[foodItemId] = Math.Min(quantity, limit);
+        }
+        else
+        {
+            // Remove the item and its comment
+            cart.Remove(foodItemId);
+
+            var all = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+            all.Remove(foodItemId);
+            HttpContext.Session.Set("CartModifiers", all);
+        }
+
+        hp.SetCart(cart);
+
+        return RedirectToAction("ShoppingCart");
+    }
+
+    // POST: Cart/UpdateModifiers (the comments box beside the subtotal)
+    [HttpPost]
+    public IActionResult UpdateModifiers(string foodItemId, string? modifiers)
+    {
+        // Only items that are in the cart can have a comment
+        if (!hp.GetCart().ContainsKey(foodItemId)) return RedirectToAction("ShoppingCart");
+
+        var all = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+        var text = (modifiers ?? "").Trim();
+
+        if (text.Length > 500) text = text[..500];
+
+        if (text.Length == 0) all.Remove(foodItemId);
+        else all[foodItemId] = text;
+
+        HttpContext.Session.Set("CartModifiers", all);
+
+        return RedirectToAction("ShoppingCart");
+    }
+
+    // POST: Cart/RemoveFromCart (remove the whole item)
+    [HttpPost]
+    public IActionResult RemoveFromCart(string foodItemId)
+    {
+        var cart = hp.GetCart();
+        cart.Remove(foodItemId);
+        hp.SetCart(cart);
+
+        var all = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+        all.Remove(foodItemId);
+        HttpContext.Session.Set("CartModifiers", all);
+
+        return RedirectToAction("ShoppingCart");
+    }
+
+    // POST: Cart/ClearCart (empty everything)
+    [HttpPost]
+    public IActionResult ClearCart()
+    {
+        hp.SetCart();
+        HttpContext.Session.Remove("CartModifiers");
+
+        return RedirectToAction("ShoppingCart");
+    }
+}
