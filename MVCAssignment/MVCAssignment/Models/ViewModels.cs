@@ -358,6 +358,17 @@ public class FoodCatalogItemVM
     public string? PrimaryPhotoPath { get; set; }
 }
 
+// Cart View Models -----------------------------------------------------------
+
+public class CartItem
+{
+    public required FoodItem FoodItem { get; set; }
+    public int Quantity { get; set; }
+    public decimal Subtotal { get; set; }
+    public string? Modifiers { get; set; }
+    public int MaxAllowed { get; set; }
+}
+
 // Photo-file validation ------------------------------------------------------
 
 public sealed class AllowedImageFilesAttribute : ValidationAttribute
