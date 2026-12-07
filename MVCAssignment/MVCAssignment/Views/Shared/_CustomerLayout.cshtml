@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -27,10 +27,14 @@
                             <a class="btn btn-light" asp-controller="Home" asp-action="Index">Menu</a>
                         </li>
                         <li class="nav-item">
-                            <a class="btn btn-outline-light" href="#">Order History</a>
+                            <a class="btn btn-outline-light"
+   asp-controller="Order"
+   asp-action="Order">Order History</a> 
                         </li>
                         <li class="nav-item">
-                            <a class="btn btn-outline-light" href="#">Shopping Cart</a>
+                            <a class="btn btn-outline-light"
+   asp-controller="Cart"
+   asp-action="Index">Shopping Cart</a>
                         </li>
                         @if (User.Identity?.IsAuthenticated == true)
                         {
