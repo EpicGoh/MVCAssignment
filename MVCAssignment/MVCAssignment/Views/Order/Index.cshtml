@@ -1,0 +1,87 @@
+﻿@model IEnumerable<Order>
+
+@{
+    ViewData["Title"] = User.IsInRole("Admin") ? "All Orders" : "My Orders";
+    var orders = Model.ToList();
+    var selectedStatus = ViewBag.Status as string;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="mb-1">@ViewData["Title"]</h1>
+        <p class="text-muted mb-0">
+            @(User.IsInRole("Admin") ? "View and manage customer orders." : "View your order history and status.")
+        </p>
+    </div>
+</div>
+
+<form id="orderFilterForm"
+      asp-controller="Order"
+      asp-action="Order"
+      method="get"
+      class="row g-2 align-items-end mb-3">
+    <div class="col-sm-6 col-md-4">
+        <label for="statusFilter" class="form-label">Filter by status</label>
+        <select id="statusFilter" name="status" class="form-select">
+            <option value="">All statuses</option>
+            @foreach (var status in new[] { "Pending", "Preparing", "Ready", "Completed", "Cancelled" })
+            {
+                if (selectedStatus == status)
+                {
+                    <option value="@status" selected>@status</option>
+                }
+                else
+                {
+                    <option value="@status">@status</option>
+                }
+            }
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-outline-primary" type="submit">Filter</button>
+    </div>
+</form>
+
+<div id="orderResults" aria-live="polite">
+    <partial name="_OrderList" model="orders" />
+</div>
+
+@section Scripts {
+    <script>
+        (() => {
+            const form = document.getElementById("orderFilterForm");
+            const results = document.getElementById("orderResults");
+            const statusFilter = document.getElementById("statusFilter");
+
+            if (!form || !results) return;
+
+            statusFilter.addEventListener("change", () => form.requestSubmit());
+
+            form.addEventListener("submit", async event => {
+                event.preventDefault();
+
+                const url = new URL(form.action, window.location.origin);
+                const formData = new FormData(form);
+
+                for (const [key, value] of formData.entries()) {
+                    if (value) url.searchParams.set(key, value);
+                    else url.searchParams.delete(key);
+                }
+
+                try {
+                    const response = await fetch(url, {
+                        headers: { "X-Requested-With": "XMLHttpRequest" }
+                    });
+
+                    if (!response.ok) throw new Error("Unable to load orders.");
+
+                    results.innerHTML = await response.text();
+                    window.history.replaceState({}, "", url);
+                } catch (error) {
+                    console.error(error);
+                    window.location.assign(url);
+                }
+            });
+        })();
+    </script>
+}

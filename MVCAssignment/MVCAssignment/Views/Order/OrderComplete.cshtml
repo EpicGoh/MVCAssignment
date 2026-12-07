@@ -1,0 +1,30 @@
+﻿@model Order
+
+@{
+    ViewData["Title"] = "Order Complete";
+}
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center py-5">
+        <h1 class="h3">Order complete</h1>
+        <p class="text-muted">
+            Your order <strong>#@Model.OrderId</strong> has been placed.
+        </p>
+        <p>Status: <span class="badge text-bg-secondary">@Model.OrderStatus</span></p>
+        <p>Payment: <strong>@(Model.Payment?.PaymentStatus ?? "Unknown")</strong></p>
+
+        <div class="d-flex justify-content-center flex-wrap gap-2 mt-4">
+            <a class="btn btn-primary"
+               asp-controller="Order"
+               asp-action="OrderDetail"
+               asp-route-id="@Model.OrderId">
+                View order details
+            </a>
+            <a class="btn btn-outline-secondary"
+               asp-controller="Order"
+               asp-action="Order">
+                My orders
+            </a>
+        </div>
+    </div>
+</div>

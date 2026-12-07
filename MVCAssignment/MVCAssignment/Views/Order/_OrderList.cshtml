@@ -1,0 +1,64 @@
+﻿@model IEnumerable<Order>
+
+@{
+    var orders = Model.ToList();
+}
+
+@if (orders.Count == 0)
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body text-center py-5">
+            <h2 class="h4">No orders found</h2>
+            <p class="text-muted mb-0">No orders match the current filter.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th class="text-end">Items</th>
+                            <th class="text-end">Total</th>
+                            <th>Payment</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var order in orders)
+                        {
+                            <tr>
+                                <td class="fw-semibold">#@order.OrderId</td>
+                                <td>@order.OrderDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                <td>@order.OrderType</td>
+                                <td>
+                                    <span class="badge text-bg-secondary">
+                                        @(order.OrderStatus ?? "Unknown")
+                                    </span>
+                                </td>
+                                <td class="text-end">@order.Items.Sum(item => item.Quantity)</td>
+                                <td class="text-end">@order.TotalAmount.ToString("C")</td>
+                                <td>@(order.Payment?.PaymentStatus ?? "Unknown")</td>
+                                <td class="text-end">
+                                    <a class="btn btn-sm btn-outline-primary"
+                                       asp-controller="Order"
+                                       asp-action="OrderDetail"
+                                       asp-route-id="@order.OrderId">
+                                        Details
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
