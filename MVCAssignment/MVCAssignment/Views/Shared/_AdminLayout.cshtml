@@ -20,11 +20,8 @@
                 <div class="collapse navbar-collapse" id="adminNavbar">
                     <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
                         <li class="nav-item">
-                            <a class="btn btn-outline-light"
-                               asp-controller="Order"
-                               asp-action="Order">Order History</a>
+                            <a class="btn btn-outline-light" asp-controller="Admin" asp-action="Index">Account</a>
                         </li>
-                        
                         <li class="nav-item">
                             <a class="btn btn-outline-light" asp-controller="Category" asp-action="Index">Category</a>
                         </li>
@@ -34,8 +31,25 @@
                         @if (User.Identity?.IsAuthenticated == true)
                         {
                             <li class="nav-item">
-                                <a class="btn btn-outline-light" asp-controller="Account" asp-action="Details">
-                                    @(User.FindFirst("Username")?.Value ?? User.Identity.Name) · Admin account
+                                <a class="btn btn-outline-light d-flex align-items-center gap-2" asp-controller="Account" asp-action="Details">
+                                    @if (!string.IsNullOrWhiteSpace(User.FindFirst("ProfilePic")?.Value))
+                                    {
+                                        var photo = User.FindFirst("ProfilePic")!.Value;
+                                        <img src="@(photo.StartsWith('/') ? photo : Url.Content("~/" + photo))"
+                                             alt="Profile picture" class="rounded-circle"
+                                             style="width:32px;height:32px;object-fit:cover" />
+                                    }
+                                    else
+                                    {
+                                        <span class="rounded-circle bg-light text-dark d-inline-flex align-items-center justify-content-center"
+                                              style="width:32px;height:32px">
+                                            @(User.FindFirst("Username")?.Value.FirstOrDefault())
+                                        </span>
+                                    }
+                                    <span>
+                                        @(User.FindFirst("Username")?.Value ?? User.Identity.Name)
+                                        <small class="d-block">Admin account</small>
+                                    </span>
                                 </a>
                             </li>
                         }

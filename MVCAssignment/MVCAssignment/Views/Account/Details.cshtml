@@ -1,36 +1,129 @@
-@model AccountDetailsVM
+@model AccountDetailsPageVM
 @{
     ViewData["Title"] = "Account details";
+    if (User.IsInRole("Admin"))
+    {
+        Layout = "_AdminLayout";
+    }
 }
-
 <h1>Account details</h1>
+<div class="row g-4">
+    <div class="col-lg-7">
+        <section class="card mb-4">
+            <div class="card-header"><h2 class="h5 mb-0">Profile</h2></div>
+            <div class="card-body">
+                <div class="d-flex align-items-center gap-3 mb-4">
+                    @if (!string.IsNullOrWhiteSpace(Model.ProfilePic))
+                    {
+                        <img src="@(Model.ProfilePic.StartsWith('/') ? Model.ProfilePic : Url.Content("~/" + Model.ProfilePic))" alt="Profile picture" class="rounded-circle" style="width:88px;height:88px;object-fit:cover" />
+                    }
+                    else
+                    {
+                        <span class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center" style="width:88px;height:88px;font-size:2rem">@(Model.Username.FirstOrDefault())</span>
+                    }
+                    <div>
+                        <h2 class="h4 mb-1">@Model.Username</h2>
+                        <p class="mb-1">@Model.Email</p>
+                        <span class="badge bg-primary">@Model.Role</span>
+                        <p class="text-muted small mt-2 mb-0">User ID: @Model.UserId</p>
+                    </div>
+                </div>
 
-<div class="card" style="max-width: 32rem">
-    <div class="card-body d-flex align-items-center gap-3">
-        @if (!string.IsNullOrWhiteSpace(Model.ProfilePic))
-        {
-            <img src="@(Model.ProfilePic.StartsWith('/') ? Model.ProfilePic : Url.Content("~/" + Model.ProfilePic))"
-                 alt="Profile picture" class="rounded-circle"
-                 style="width:80px;height:80px;object-fit:cover" />
-        }
-        else
-        {
-            <span class="rounded-circle bg-secondary text-white d-inline-flex align-items-center justify-content-center"
-                  style="width:80px;height:80px;font-size:2rem">
-                @(Model.Username.FirstOrDefault())
-            </span>
-        }
-        <div>
-            <h2 class="h4 mb-1">@Model.Username</h2>
-            <p class="mb-1">@Model.Email</p>
-            <span class="badge bg-primary">@Model.Role</span>
-            <p class="text-muted small mt-2 mb-0">User ID: @Model.UserId</p>
-        </div>
-    </div>
-    <div class="card-footer">
-        <form asp-action="Logout" method="post">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-outline-danger">Log out</button>
-        </form>
+                <form asp-action="UpdateProfile" method="post" enctype="multipart/form-data" id="profileForm">
+                    @Html.AntiForgeryToken()
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+                    <div class="mb-3">
+                        <label for="Phone" class="form-label">Phone number (Malaysia)</label>
+                        <input id="Phone" name="Phone" value="@Model.Phone" class="form-control" type="tel" autocomplete="tel" placeholder="012-345 6789 or +60 12-345 6789" maxlength="20" />
+                        <span class="form-text">Enter a Malaysian mobile number. It will be saved in +60 format.</span>
+                        <span class="text-danger">@Html.ValidationMessage("Phone")</span>
+                    </div>
+                    <div class="mb-3">
+                        <label for="ProfilePhoto" class="form-label">Profile picture</label>
+                        <input id="ProfilePhoto" name="ProfilePhoto" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" />
+                        <div class="form-text">JPG, PNG, or WEBP; up to 5 MB. Use the edit tools to preview changes before saving.</div>
+                        <span class="text-danger">@Html.ValidationMessage("ProfilePhoto")</span>
+                    </div>
+                    <div id="photoEditor" class="mb-3 d-none">
+                        <canvas id="photoCanvas" class="img-fluid border rounded" style="max-width:100%;max-height:360px"></canvas>
+                        <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Photo editing tools">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="rotateLeft">Rotate left</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="rotateRight">Rotate right</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="flipHorizontal">Flip horizontal</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="flipVertical">Flip vertical</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="cropSquare">Crop square</button>
+                        </div>
+                        <input type="hidden" name="EditedPhotoData" id="EditedPhotoData" />
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save profile</button>
+                </form>
+            </div>
+        </section>
     </div>
 </div>
+<form asp-action="Logout" method="post">
+    @Html.AntiForgeryToken()
+    <button type="submit" class="btn btn-outline-danger">Log out</button>
+</form>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (() => {
+            const input = document.getElementById('ProfilePhoto');
+            const editor = document.getElementById('photoEditor');
+            const canvas = document.getElementById('photoCanvas');
+            const context = canvas.getContext('2d');
+            const dataField = document.getElementById('EditedPhotoData');
+            const state = { image: null, rotation: 0, flipX: false, flipY: false, crop: false };
+            const render = () => {
+                if (!state.image) return;
+                const source = document.createElement('canvas');
+                const sourceContext = source.getContext('2d');
+                if (state.crop) {
+                    const side = Math.min(state.image.naturalWidth, state.image.naturalHeight);
+                    source.width = source.height = side;
+                    sourceContext.drawImage(state.image, (state.image.naturalWidth - side) / 2, (state.image.naturalHeight - side) / 2, side, side, 0, 0, side, side);
+                } else {
+                    source.width = state.image.naturalWidth;
+                    source.height = state.image.naturalHeight;
+                    sourceContext.drawImage(state.image, 0, 0);
+                }
+                const quarterTurn = Math.abs(state.rotation % 180) === 90;
+                canvas.width = quarterTurn ? source.height : source.width;
+                canvas.height = quarterTurn ? source.width : source.height;
+                context.save();
+                context.translate(canvas.width / 2, canvas.height / 2);
+                context.rotate(state.rotation * Math.PI / 180);
+                context.scale(state.flipX ? -1 : 1, state.flipY ? -1 : 1);
+                context.drawImage(source, -source.width / 2, -source.height / 2);
+                context.restore();
+                dataField.value = '';
+            };
+            input.addEventListener('change', () => {
+                const file = input.files && input.files[0];
+                if (!file) return;
+                if (file.size > 5 * 1024 * 1024) { alert('Choose an image smaller than 5 MB.'); input.value = ''; return; }
+                const image = new Image();
+                image.onload = () => { state.image = image; state.rotation = 0; state.flipX = false; state.flipY = false; state.crop = false; editor.classList.remove('d-none'); render(); };
+                image.onerror = () => { alert('That file could not be opened as an image.'); input.value = ''; };
+                image.src = URL.createObjectURL(file);
+            });
+            document.getElementById('rotateLeft').addEventListener('click', () => { state.rotation = (state.rotation + 270) % 360; render(); });
+            document.getElementById('rotateRight').addEventListener('click', () => { state.rotation = (state.rotation + 90) % 360; render(); });
+            document.getElementById('flipHorizontal').addEventListener('click', () => { state.flipX = !state.flipX; render(); });
+            document.getElementById('flipVertical').addEventListener('click', () => { state.flipY = !state.flipY; render(); });
+            document.getElementById('cropSquare').addEventListener('click', () => { state.crop = !state.crop; render(); });
+            document.getElementById('profileForm').addEventListener('submit', event => {
+                if (!input.files || !input.files.length) return;
+                if (!state.image) { event.preventDefault(); alert('Wait for the photo preview to load, then save again.'); return; }
+                event.preventDefault();
+                canvas.toBlob(blob => {
+                    if (!blob) { alert('Could not prepare the edited image.'); return; }
+                    const reader = new FileReader();
+                    reader.onload = () => { dataField.value = reader.result; event.target.submit(); };
+                    reader.readAsDataURL(blob);
+                }, 'image/jpeg', 0.88);
+            });
+        })();
+    </script>
+}

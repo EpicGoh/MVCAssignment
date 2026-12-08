@@ -1,6 +1,36 @@
+@model IEnumerable<AccountMaintenanceRowVM>
 @{
-    ViewData["Title"] = "Admin";
+    ViewData["Title"] = "Account Maintenance";
 }
-
-<h1>Admin area</h1>
-<p>This protected page is the placeholder for the admin dashboard.</p>
+<h1>Account Maintenance</h1>
+<p><a asp-action="Create" class="btn btn-primary">Add Admin Account</a></p>
+<div class="row g-2 mb-3">
+    <div class="col-md-5"><input id="accountSearch" class="form-control" placeholder="Search accounts..." /></div>
+    <div class="col-md-2">
+        <select id="accountPageSize" class="form-select"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+    </div>
+</div>
+<div class="table-responsive">
+<table class="table table-striped table-hover align-middle">
+    <thead><tr>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="userid">User ID</button></th>
+        <th>Profile picture</th>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="email">Email</button></th>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="username">Username</button></th>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="phone">Phone</button></th>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="role">Role</button></th>
+        <th><button type="button" class="btn btn-link p-0 text-body fw-bold" data-sort="status">Status</button></th>
+        <th>Action</th>
+    </tr></thead>
+    <tbody id="accountRows"></tbody>
+</table>
+</div>
+<div class="d-flex align-items-center gap-2">
+    <button id="previousPage" type="button" class="btn btn-outline-secondary">Previous</button>
+    <span id="pageInfo"></span>
+    <button id="nextPage" type="button" class="btn btn-outline-secondary">Next</button>
+</div>
+<form id="antiForgeryForm">@Html.AntiForgeryToken()</form>
+@section Scripts {
+    <script src="~/js/account-maintenance.js" asp-append-version="true"></script>
+}
