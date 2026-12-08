@@ -2,12 +2,14 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
 
 namespace MVCAssignment.Controllers;
 
 public class CategoryController(DB db) : Controller
 {
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(
         string? search,
         string sort = "name",
@@ -57,10 +59,11 @@ public class CategoryController(DB db) : Controller
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public IActionResult Create() => View(new CategoryInsertVM());
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
     CategoryInsertVM vm,
     CancellationToken cancellationToken)
@@ -135,7 +138,8 @@ public class CategoryController(DB db) : Controller
     }
 
     [HttpGet]
-public async Task<IActionResult> Edit(
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Edit(
     string id,
     CancellationToken cancellationToken)
 {
@@ -157,8 +161,8 @@ public async Task<IActionResult> Edit(
 }
 
 [HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> Edit(
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Edit(
     string id,
     CategoryUpdateVM vm,
     CancellationToken cancellationToken)
@@ -254,7 +258,8 @@ public async Task<IActionResult> Edit(
 }
 
 [HttpGet]
-public async Task<IActionResult> CheckId(
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> CheckId(
     string id,
     string originalId,
     CancellationToken cancellationToken)

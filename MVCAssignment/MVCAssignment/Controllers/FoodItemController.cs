@@ -1,6 +1,7 @@
-﻿using MVCAssignment.Models;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MVCAssignment.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Processing;
@@ -10,6 +11,7 @@ namespace MVCAssignment.Controllers;
 public class FoodItemController(DB db, IWebHostEnvironment environment) : Controller
 {
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(
         string search,
         string categoryId,
@@ -95,6 +97,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
         CancellationToken cancellationToken)
     {
@@ -116,7 +119,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(
         FoodItemInsertVM vm,
         CancellationToken cancellationToken)
@@ -225,6 +228,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(
         string id,
         CancellationToken cancellationToken)
@@ -268,7 +272,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(
         string id,
         FoodItemUpdateVM vm,
@@ -365,6 +369,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpGet]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Details(
         string id,
         CancellationToken cancellationToken)
@@ -386,7 +391,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Delete(
         string id,
         CancellationToken cancellationToken)
@@ -444,7 +449,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> ReorderPhotos(
         string id,
         [FromBody] PhotoOrderRequest request,
@@ -485,7 +490,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> RotatePhoto(
         string id,
         int photoId,
@@ -532,7 +537,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpPost]
-    [ValidateAntiForgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeletePhoto(
         string id,
         int photoId,
@@ -580,7 +585,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     }
 
     [HttpGet]
-    [IgnoreAntiforgeryToken]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CheckId(
         string id,
         CancellationToken cancellationToken)
