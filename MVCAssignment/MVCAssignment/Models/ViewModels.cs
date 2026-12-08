@@ -30,11 +30,44 @@ public class AccountLoginVM
     public string Password { get; set; } = string.Empty;
 
     public bool RememberMe { get; set; }
+}
 
-    // Kept for compatibility with the earlier form/model; CAPTCHA is not used.
-    public string RecaptchaResponse { get; set; } = string.Empty;
 
-    public string RecaptchaSiteKey { get; set; } = string.Empty;
+public class AccountDetailsPageVM
+{
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Role { get; set; } = "Member";
+    public string? ProfilePic { get; set; }
+    public string? Phone { get; set; }
+}
+
+public class AccountProfileUpdateVM
+{
+    [RegularExpression(@"^[+0-9()\s-]{8,20}$", ErrorMessage = "Enter a valid Malaysian mobile number.")]
+    public string? Phone { get; set; }
+
+    public IFormFile? ProfilePhoto { get; set; }
+    public string? EditedPhotoData { get; set; }
+}
+
+public class AccountChangePasswordVM
+{
+    [Required]
+    [DataType(DataType.Password)]
+    public string CurrentPassword { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be between 8 and 100 characters.")]
+    [RegularExpression(@"^\S{8,100}$", ErrorMessage = "Password must be at least 8 characters and contain no spaces.")]
+    [DataType(DataType.Password)]
+    public string NewPassword { get; set; } = string.Empty;
+
+    [Required]
+    [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+    [DataType(DataType.Password)]
+    public string ConfirmPassword { get; set; } = string.Empty;
 }
 
 public class AccountRegisterVM
@@ -63,6 +96,68 @@ public class AccountRegisterVM
     public string RecaptchaResponse { get; set; } = string.Empty;
     public string RecaptchaSiteKey { get; set; } = string.Empty;
 }
+
+
+public class AccountForgotPasswordVM
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.EmailAddress]
+    [System.ComponentModel.DataAnnotations.StringLength(254)]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class AccountResetPasswordVM
+{
+    [System.ComponentModel.DataAnnotations.Required]
+    public string Token { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.StringLength(100, MinimumLength = 8)]
+    [System.ComponentModel.DataAnnotations.RegularExpression(@"^\S{8,100}$", ErrorMessage = "Password must be at least 8 characters and contain no spaces.")]
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string Password { get; set; } = string.Empty;
+
+    [System.ComponentModel.DataAnnotations.Required]
+    [System.ComponentModel.DataAnnotations.Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+    [System.ComponentModel.DataAnnotations.DataType(System.ComponentModel.DataAnnotations.DataType.Password)]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
+public class AccountMaintenanceRowVM
+{
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string Role { get; set; } = "Member";
+    public string Status { get; set; } = "Active";
+    public string? ProfilePic { get; set; }
+}
+
+public class AdminAccountCreateVM
+{
+    [Required]
+    [StringLength(50, MinimumLength = 3)]
+    [RegularExpression(@"^[A-Za-z0-9_]+$", ErrorMessage = "Use letters, numbers, and underscores only.")]
+    public string Username { get; set; } = string.Empty;
+
+    [Required]
+    [EmailAddress]
+    [StringLength(254)]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100, MinimumLength = 8, ErrorMessage = "Password must be between 8 and 100 characters.")]
+    [RegularExpression(@"^\S{8,100}$", ErrorMessage = "Password must be at least 8 characters and contain no spaces.")]
+    [DataType(DataType.Password)]
+    public string Password { get; set; } = string.Empty;
+
+    [Required]
+    [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+    [DataType(DataType.Password)]
+    public string ConfirmPassword { get; set; } = string.Empty;
+}
+
 
 // Category View Models -------------------------------------------------------
 
