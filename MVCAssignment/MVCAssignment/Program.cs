@@ -26,8 +26,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.ExpireTimeSpan = TimeSpan.FromHours(12);
         options.SlidingExpiration = true;
     });
-builder.Services.AddAuthorization();
-builder.Services.AddHttpContextAccessor(); 
+builder.Services.AddAuthorization(options =>
+{
+    // Everyone except admins (guests and members both pass)
+    options.AddPolicy("NotAdmin", policy =>
+        policy.RequireAssertion(context => !context.User.IsInRole("Admin")));
+});
+builder.Services.AddHttpContextAccessor();
+
 
 builder.Services.AddAntiforgery(options =>
 {
