@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MVCAssignment.Models;
 
@@ -7,12 +8,16 @@ namespace MVCAssignment.Controllers;
 public class CartController(DB db, Helper hp) : Controller
 {
     // GET: Cart/Index (default page when the cart tab is clicked)
+    [Authorize(Policy = "NotAdmin")]
+
     public IActionResult Index()
     {
         return RedirectToAction("ShoppingCart");
     }
 
     // GET: Cart/ShoppingCart
+    [Authorize(Policy = "NotAdmin")]
+
     public IActionResult ShoppingCart()
     {
         var cart = hp.GetCart();
@@ -40,6 +45,8 @@ public class CartController(DB db, Helper hp) : Controller
     }
 
     // POST: Cart/AddToCart (menu page: plus/minus, then "Add to cart")
+    [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult AddToCart(string foodItemId, int quantity)
     {
@@ -60,6 +67,8 @@ public class CartController(DB db, Helper hp) : Controller
     }
 
     // POST: Cart/UpdateCart (quantity box inside the cart)
+    [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult UpdateCart(string foodItemId, int quantity)
     {
@@ -91,6 +100,8 @@ public class CartController(DB db, Helper hp) : Controller
     }
 
     // POST: Cart/UpdateModifiers (the comments box beside the subtotal)
+    [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult UpdateModifiers(string foodItemId, string? modifiers)
     {
@@ -111,6 +122,8 @@ public class CartController(DB db, Helper hp) : Controller
     }
 
     // POST: Cart/RemoveFromCart (remove the whole item)
+    [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult RemoveFromCart(string foodItemId)
     {
@@ -126,6 +139,8 @@ public class CartController(DB db, Helper hp) : Controller
     }
 
     // POST: Cart/ClearCart (empty everything)
+    [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult ClearCart()
     {
