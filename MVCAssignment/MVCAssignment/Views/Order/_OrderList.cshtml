@@ -13,6 +13,7 @@
         ("Items", "Items"),
         ("Total", "Total"),
         ("Method", "Payment Method"),
+        ("PayStatus", "Payment Status"),
     };
 
     // Only admins see whose order it is
@@ -41,6 +42,13 @@
     // Pager buttons: (text, page to go to, disabled?)
     var before = new[] { ("First", 1, currentPage <= 1), ("Previous", currentPage - 1, currentPage <= 1) };
     var after = new[] { ("Next", currentPage + 1, currentPage >= totalPages), ("Last", totalPages, currentPage >= totalPages) };
+    int totalCount = ViewBag.TotalCount is int tc ? tc : Model.Count();
+
+    // Show up to 5 page numbers around the current page
+    int startPage = Math.Max(1, Math.Min(currentPage - 2, totalPages - 4));
+    int endPage = Math.Min(totalPages, startPage + 4);
+
+
 }
 
 @* Keep the current sort when the search form is submitted *@
@@ -89,11 +97,21 @@ else
                     <td>@order.OrderDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
                     <td>@order.OrderType</td>
                     <td>
-                        <span class="badge text-bg-secondary">@(order.OrderStatus ?? "Unknown")</span>
+                        @{
+                            var statusClass = order.OrderStatus switch
+                            {
+                                "Preparing" => "text-bg-danger",
+                                "Ready" => "text-bg-success",
+                                "Completed" => "text-bg-primary",
+                                _ => "text-bg-secondary"
+                            };
+                        }
+                        <span class="badge @statusClass">@(order.OrderStatus ?? "Unknown")</span>
                     </td>
                     <td class="text-end">@order.Items.Sum(item => item.Quantity)</td>
                     <td class="text-end">@order.TotalAmount.ToString("C")</td>
                     <td>@(order.Payment?.PaymentMethod ?? "Unknown")</td>
+                    <td>@(order.Payment?.PaymentStatus ?? "Unknown")</td>
                     <td class="text-center">
                         <a class="btn btn-sm btn-primary"
                            asp-controller="Order"
@@ -116,9 +134,12 @@ else
                 </li>
             }
 
-            <li class="page-item active">
-                <span class="page-link">@currentPage</span>
-            </li>
+            @for (var n = startPage; n <= endPage; n++)
+            {
+                <li class="page-item @(n == currentPage ? "active" : "")">
+                    <a class="page-link js-nav" href="@PageUrl(n, sort, dir)">@n</a>
+                </li>
+            }
 
             @foreach (var (text, target, disabled) in after)
             {
@@ -128,4 +149,7 @@ else
             }
         </ul>
     </nav>
+    <p class="text-muted small">
+        Page @currentPage of @totalPages &middot; @Model.Count() out of @totalCount records
+    </p>
 }

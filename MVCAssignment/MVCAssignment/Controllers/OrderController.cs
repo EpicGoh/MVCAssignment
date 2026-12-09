@@ -45,6 +45,8 @@ public class OrderController(DB db, Helper hp) : Controller
         }
 
         ViewBag.Cart = cart;
+        ViewBag.Modifiers = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
+
         ViewBag.Total = m.Sum(item => item.Price * cart[item.Id!]);
 
         return View(m);
@@ -55,11 +57,15 @@ public class OrderController(DB db, Helper hp) : Controller
     [HttpPost]
     [Authorize(Roles = "Member")]
     public async Task<IActionResult> MakePayment(
-        string orderType = "Takeout",
-        CancellationToken cancellationToken = default)
+    string paymentMethod,
+    string orderType = "Takeout",
+    CancellationToken cancellationToken = default)
     {
         if (orderType is not ("Eat-in" or "Takeout"))
             return BadRequest("Order type must be Eat-in or Takeout.");
+
+        if (paymentMethod is not ("Cash" or "Card" or "E-Wallet"))
+            return BadRequest("Choose a valid payment method.");
 
         if (!int.TryParse(
                 User.FindFirstValue(ClaimTypes.NameIdentifier),
@@ -154,9 +160,9 @@ public class OrderController(DB db, Helper hp) : Controller
         var payment = new Payment
         {
             Order = order,
-            PaymentMethod = "Card",
-            PaymentStatus = "Paid",
-            PaymentDate = DateTime.UtcNow
+            PaymentMethod = paymentMethod,
+            PaymentStatus = paymentMethod == "Card" ? "Paid" : "Pending",
+            PaymentDate = paymentMethod == "Card" ? DateTime.UtcNow : null
         };
 
         order.Payment = payment;
@@ -276,7 +282,7 @@ public class OrderController(DB db, Helper hp) : Controller
             searched = searched.Where(order => order.TotalAmount <= maxTotal.Value);
 
         // (2) Sorting --------------------------
-        string[] sortKeys = ["Id", "Customer", "Date", "Type", "Status", "Items", "Total", "Method"];
+        string[] sortKeys = ["Id", "Customer", "Date", "Type", "Status", "Items", "Total", "Method", "PayStatus"];
         sort = sortKeys.Contains(sort) ? sort : "Date";
         dir = dir == "asc" ? "asc" : "des";
         var desc = dir == "des";
@@ -297,6 +303,8 @@ public class OrderController(DB db, Helper hp) : Controller
                             : searched.OrderBy(o => o.TotalAmount),
             "Method" => desc ? searched.OrderByDescending(o => o.Payment.PaymentMethod)
                              : searched.OrderBy(o => o.Payment.PaymentMethod),
+            "PayStatus" => desc ? searched.OrderByDescending(o => o.Payment.PaymentStatus)
+   : searched.OrderBy(o => o.Payment.PaymentStatus),
             _ => desc ? searched.OrderByDescending(o => o.OrderDate)
                       : searched.OrderBy(o => o.OrderDate)
         };
@@ -325,7 +333,7 @@ public class OrderController(DB db, Helper hp) : Controller
         ViewBag.Dir = dir;
         ViewBag.Page = page;
         ViewBag.TotalPages = totalPages;
-
+        ViewBag.TotalCount = totalCount;
         if (Request.IsAjax())
             return PartialView("_OrderList", m);
 

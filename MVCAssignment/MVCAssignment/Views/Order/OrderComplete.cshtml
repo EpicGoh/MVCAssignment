@@ -13,6 +13,13 @@
         <p>Status: <span class="badge text-bg-secondary">@Model.OrderStatus</span></p>
         <p>Payment: <strong>@(Model.Payment?.PaymentStatus ?? "Unknown")</strong></p>
 
+        @if (Model.Payment?.PaymentStatus == "Pending")
+        {
+            <div class="alert alert-warning d-inline-block">
+                Please proceed to make payment at the counter.
+            </div>
+        }
+
         <div class="d-flex justify-content-center flex-wrap gap-2 mt-4">
             <a class="btn btn-primary"
                asp-controller="Order"
