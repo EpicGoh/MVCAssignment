@@ -14,11 +14,11 @@ public class OrderController(DB db, Helper hp) : Controller
     private static readonly string[] OrderTypes = ["Eat-in", "Takeout"];
     private static readonly string[] OrderStatuses =
     [
-        "Pending",
+        
         "Preparing",
         "Ready",
         "Completed",
-        "Cancelled"
+        
     ];
 
     // GET: Order/Checkout
@@ -129,7 +129,7 @@ public class OrderController(DB db, Helper hp) : Controller
                     existingOrder => (int?)existingOrder.QueueNumber,
                     cancellationToken) ?? 0) + 1,
             OrderType = orderType,
-            OrderStatus = "Pending",
+            OrderStatus = "Preparing",
             OrderDate = DateTime.UtcNow,
             TotalAmount = products.Sum(
                 item => item.Price * cart[item.Id!]),
@@ -154,7 +154,7 @@ public class OrderController(DB db, Helper hp) : Controller
         var payment = new Payment
         {
             Order = order,
-            PaymentMethod = "Dummy",
+            PaymentMethod = "Card",
             PaymentStatus = "Paid",
             PaymentDate = DateTime.UtcNow
         };

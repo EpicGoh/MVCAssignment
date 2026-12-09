@@ -131,7 +131,7 @@ public class CartController(DB db, Helper hp) : Controller
         var all = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
         var text = (modifiers ?? "").Trim();
 
-        if (text.Length > 500) text = text[..500];
+        if (text.Length > 50) text = text[..50];
 
         if (text.Length == 0) all.Remove(foodItemId);
         else all[foodItemId] = text;

@@ -62,7 +62,7 @@
             <label for="status" class="form-label fw-semibold">Order Status</label>
             <select id="status" name="status" class="form-select">
                 <option value="">All Statuses</option>
-                @foreach (var status in new[] { "Pending", "Preparing", "Ready", "Completed", "Cancelled" })
+                @foreach (var status in new[] { "Preparing", "Ready", "Completed"})
                 {
                     <option value="@status" selected="@(selectedStatus == status)">@status</option>
                 }

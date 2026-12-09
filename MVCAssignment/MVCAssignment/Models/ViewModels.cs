@@ -368,19 +368,20 @@ public class OrderFoodItemCreateVM
     [RegularExpression(@"F\d{3}", ErrorMessage = "Invalid food item.")]
     public string FoodItemId { get; set; } = string.Empty;
 
-    [Range(1, 99, ErrorMessage = "Quantity must be between 1 and 99.")]
+    [Range(1, 10, ErrorMessage = "Quantity must be between 1 and 10.")]
     public int Quantity { get; set; }
 
-    [StringLength(500)]
+    [StringLength(50, ErrorMessage = "Notes can be at most 50 characters.")]
     public string? Modifiers { get; set; }
 }
 
 public class OrderStatusUpdateVM
 {
+    [Range(1, int.MaxValue, ErrorMessage = "Choose a valid order.")]
     public int OrderId { get; set; }
 
     [Required]
-    [RegularExpression(@"^(Pending|Preparing|Ready|Completed|Cancelled)$", ErrorMessage = "Choose a valid order status.")]
+    [RegularExpression(@"^(Preparing|Ready|Completed)$", ErrorMessage = "Order status must be Preparing, Ready, or Completed.")]
     public string OrderStatus { get; set; } = string.Empty;
 }
 
@@ -388,10 +389,11 @@ public class OrderStatusUpdateVM
 
 public class PaymentCreateVM
 {
+    [Range(1, int.MaxValue, ErrorMessage = "Choose a valid order.")]
     public int OrderId { get; set; }
 
     [Required]
-    [RegularExpression(@"^(Cash|Card|E-Wallet)$", ErrorMessage = "Choose Cash, Card, or E-Wallet.")]
+    [RegularExpression(@"^(Cash|Card|E-Wallet)$", ErrorMessage = "Payment method must be Cash, Card, or E-Wallet.")]
     public string PaymentMethod { get; set; } = string.Empty;
 }
 
@@ -399,8 +401,15 @@ public class PaymentDetailsVM
 {
     public int PaymentId { get; set; }
     public int OrderId { get; set; }
+
+    [Required]
+    [RegularExpression(@"^(Cash|Card|E-Wallet)$", ErrorMessage = "Payment method must be Cash, Card, or E-Wallet.")]
     public string PaymentMethod { get; set; } = string.Empty;
+
+    [Required]
+    [RegularExpression(@"^(Pending|Paid|Failed)$", ErrorMessage = "Payment status must be Pending, Paid, or Failed.")]
     public string PaymentStatus { get; set; } = string.Empty;
+
     public DateTime? PaymentDate { get; set; }
 }
 

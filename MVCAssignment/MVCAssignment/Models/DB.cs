@@ -193,7 +193,7 @@ public class OrderFoodItem
     public int Quantity { get; set; }
     [Precision(6, 2)]
     public decimal UnitPrice { get; set; }
-    [MaxLength(500)]
+    [MaxLength(50)]
     public string? Modifiers { get; set; }
     public Order? Order { get; set; }
     public FoodItem? FoodItem { get; set; }
