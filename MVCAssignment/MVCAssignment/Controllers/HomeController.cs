@@ -111,6 +111,60 @@ public class HomeController(DB db) : Controller
         return View(item);
     }
 
+    [HttpGet]
+    public async Task<IActionResult> TopSelling(
+    CancellationToken cancellationToken)
+    {
+        var sales = await (
+            from orderItem in db.OrderFoodItems.AsNoTracking()
+            join order in db.Orders.AsNoTracking()
+                on orderItem.OrderId equals order.OrderId
+            where order.OrderStatus == "Completed" &&
+                  orderItem.FoodItemId != null
+            group orderItem by orderItem.FoodItemId into foodSales
+            select new
+            {
+                FoodItemId = foodSales.Key!,
+                QuantitySold = foodSales.Sum(item => item.Quantity)
+            })
+            .OrderByDescending(sale => sale.QuantitySold)
+            .ThenBy(sale => sale.FoodItemId)
+            .Take(5)
+            .ToListAsync(cancellationToken);
 
+        var foodIds = sales.Select(sale => sale.FoodItemId).ToList();
+
+        var foods = await db.FoodItems
+            .AsNoTracking()
+            .Where(food => foodIds.Contains(food.Id!))
+            .Select(food => new TopSellingFoodVM
+            {
+                Id = food.Id!,
+                Name = food.Name ?? string.Empty,
+                CategoryName = food.Category.Name ?? string.Empty,
+                Price = food.Price,
+                StockQty = food.StockQty,
+                PrimaryPhotoPath = food.Photos
+        .OrderByDescending(photo => photo.IsPrimary)
+        .ThenBy(photo => photo.DisplayOrder)
+        .Select(photo => photo.ImagePath)
+        .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+
+        var foodsById = foods.ToDictionary(food => food.Id);
+
+        var topSelling = sales
+            .Where(sale => foodsById.ContainsKey(sale.FoodItemId))
+            .Select(sale =>
+            {
+                var food = foodsById[sale.FoodItemId];
+                food.QuantitySold = sale.QuantitySold;
+                return food;
+            })
+            .ToList();
+
+        return View(topSelling);
+    }
 
 }
