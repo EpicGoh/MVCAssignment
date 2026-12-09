@@ -3,6 +3,8 @@
 }
 
 <h1 class="mb-4">Menu</h1>
+<div id="cartToast" class="cart-toast" role="status" aria-live="polite"
+     data-message="@TempData["CartMessage"]"></div>
 
 <div class="row g-2 mb-4">
     <div class="col-md-4">
@@ -59,5 +61,35 @@
 </div>
 
 @section Scripts {
+    <style>
+        .cart-toast {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 1080;
+            width: 90px;
+            height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 6px;
+            background: #0d6efd;
+            color: #fff;
+            font-size: 0.9rem;
+            font-weight: 600;
+            border-radius: 6px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
+        }
+
+            .cart-toast.show {
+                opacity: 1;
+            }
+    </style>
+
     <script src="~/js/customer-home.js" asp-append-version="true"></script>
 }

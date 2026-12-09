@@ -10,6 +10,26 @@ const pageInfo = document.getElementById("pageInfo");
 let currentPage = 1;
 let totalPages = 1;
 let searchTimer;
+const cartToast = document.getElementById("cartToast");
+let toastTimer;
+let cartQuantities = {};
+
+function showToast(message) {
+    if (!cartToast) {
+        return;
+    }
+
+    cartToast.textContent = message;
+    cartToast.classList.add("show");
+
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => cartToast.classList.remove("show"), 2000);
+}
+
+// Message left by a redirect (for example from the details page)
+if (cartToast && cartToast.dataset.message) {
+    showToast(cartToast.dataset.message);
+}
 
 function escapeHtml(value) {
     const element = document.createElement("div");
@@ -64,6 +84,18 @@ async function loadFoods() {
         }
 
         const data = await response.json();
+        // How many of each item are already in the cart
+        try {
+            const cartResponse = await fetch("/Cart/Quantities", { cache: "no-store" });
+
+            if (cartResponse.ok) {
+                cartQuantities = Object.fromEntries(
+                    (await cartResponse.json()).map(line => [line.id, line.quantity])
+                );
+            }
+        } catch (error) {
+            console.error("Unable to load cart quantities:", error);
+        }
         totalPages = Math.max(Number(data.totalPages) || 1, 1);
 
         if (categorySelect.options.length === 1 && data.categories) {
@@ -77,6 +109,10 @@ async function loadFoods() {
         foodGrid.innerHTML = (data.items ?? []).map(item => {
             const stock = Math.max(0, Number(item.stockQty) || 0);
             const soldOut = stock === 0;
+            const maxQuantity = Math.min(10, stock);
+            const startQuantity = soldOut
+                ? 0
+                : Math.max(1, Math.min(Number(cartQuantities[item.id]) || 1, maxQuantity));
             const foodId = escapeHtml(item.id);
             const foodName = escapeHtml(item.name);
 
@@ -129,10 +165,10 @@ async function loadFoods() {
                                     <input type="number"
                                            class="form-control text-center
                                                   food-quantity"
-                                           value="${soldOut ? 0 : 1}"
+                                           value="${startQuantity}"
                                            min="${soldOut ? 0 : 1}"
-                                           max="${stock}"
-                                           data-stock="${stock}"
+                                           max="${maxQuantity}"
+                                           data-stock="${maxQuantity}"
                                            data-food-id="${foodId}"
                                            aria-label="Quantity for ${foodName}"
                                            ${soldOut ? "disabled" : ""} />
@@ -190,6 +226,7 @@ async function loadFoods() {
 
 // Handle the minus and plus buttons for food cards.
 if (foodGrid) {
+    // Plus and minus buttons
     foodGrid.addEventListener("click", event => {
         const button = event.target.closest(".quantity-step");
 
@@ -205,10 +242,12 @@ if (foodGrid) {
         }
 
         const step = Number(button.dataset.step) || 0;
-        const stock = Math.max(0, Number(input.dataset.stock) || 0);
+
+        // data-stock holds the limit: 10 or the stock, whichever is less
+        const maxQuantity = Math.min(10, Math.max(0, Number(input.dataset.stock) || 0));
         const current = Number(input.value) || 1;
 
-        input.value = String(Math.max(1, Math.min(stock, current + step)));
+        input.value = String(Math.max(1, Math.min(maxQuantity, current + step)));
     });
 
     // Clamp manually entered values when the customer leaves the input.
@@ -217,6 +256,53 @@ if (foodGrid) {
 
         if (input && !input.disabled) {
             clampQuantity(input);
+        }
+    });
+
+    // Add to Cart: post in the background and show "Item Added", no page refresh
+    foodGrid.addEventListener("click", async event => {
+        const button = event.target.closest(".add-to-cart");
+
+        if (!button || button.disabled) {
+            return;
+        }
+
+        const input = button.closest(".d-flex")?.querySelector(".food-quantity");
+
+        if (!input) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            const response = await fetch("/Cart/AddToCart", {
+                method: "POST",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body: new URLSearchParams({
+                    foodItemId: button.dataset.foodId,
+                    quantity: input.value,
+                    replace: "true"
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                // Keep the box showing what is really in the cart
+                input.value = String(data.quantity);
+                cartQuantities[button.dataset.foodId] = data.quantity;
+            }
+
+            showToast(data.message || "Item Added");
+        } catch (error) {
+            console.error(error);
+            showToast("Could not add item");
+        } finally {
+            button.disabled = false;
         }
     });
 }

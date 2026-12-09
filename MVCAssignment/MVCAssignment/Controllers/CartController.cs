@@ -44,26 +44,46 @@ public class CartController(DB db, Helper hp) : Controller
         return View("Index", m);
     }
 
-    // POST: Cart/AddToCart (menu page: plus/minus, then "Add to cart")
-    [Authorize(Policy = "NotAdmin")]
-
+    // GET: Cart/Quantities (menu page: how many of each item are in the cart)
+    [HttpGet]
+    public IActionResult Quantities()
+    {
+        return Json(hp.GetCart().Select(line => new { id = line.Key, quantity = line.Value }));
+    }
+    // POST: Cart/AddToCart
+    // Menu page sends replace = true (set the exact quantity); details page adds to the cart
     [HttpPost]
-    public IActionResult AddToCart(string foodItemId, int quantity)
+    public IActionResult AddToCart(string foodItemId, int quantity, bool replace = false)
     {
         var f = db.FoodItems.Find(foodItemId);
         var limit = f == null ? 0 : Math.Min(10, f.StockQty);
 
         // Unknown item, sold out, or nothing chosen: add nothing
-        if (f == null || limit < 1 || quantity < 1) return RedirectToAction("ShoppingCart");
+        if (f == null || limit < 1 || quantity < 1)
+        {
+            if (Request.IsAjax())
+                return Json(new { success = false, message = "Could not add item" });
+
+            TempData["CartMessage"] = "Could not add item";
+            return RedirectToAction("Index", "Home");
+        }
 
         var cart = hp.GetCart();
 
-        // One line per item: add to what is already there, up to the limit
-        cart[f.Id!] = Math.Min(cart.GetValueOrDefault(f.Id!) + quantity, limit);
+        // replace: the menu quantity becomes the cart quantity; otherwise add to what is there
+        var wanted = replace ? quantity : cart.GetValueOrDefault(f.Id!) + quantity;
+        var newQuantity = Math.Min(wanted, limit);
 
+        cart[f.Id!] = newQuantity;   // one line per item
         hp.SetCart(cart);
 
-        return RedirectToAction("ShoppingCart");
+        // Menu page (AJAX): answer with JSON, no redirect
+        if (Request.IsAjax())
+            return Json(new { success = true, message = "Item Added", quantity = newQuantity });
+
+        // Details page (normal form post): go back to the menu, which shows the message
+        TempData["CartMessage"] = "Item Added";
+        return RedirectToAction("Index", "Home");
     }
 
     // POST: Cart/UpdateCart (quantity box inside the cart)

@@ -1,7 +1,12 @@
 ﻿@model FoodItem
+@inject MVCAssignment.Helper hp
 
 @{
     ViewData["Title"] = Model.Name;
+
+    // How many of this item are in the cart now (shown in the quantity box)
+    var inCart = hp.GetCart().GetValueOrDefault(Model.Id!);
+    var startQuantity = Math.Max(1, Math.Min(inCart, Math.Min(10, Model.StockQty)));
 
     var photos = Model.Photos
         .OrderByDescending(photo => photo.IsPrimary)
@@ -94,6 +99,7 @@
 
                 <form asp-controller="Cart" asp-action="AddToCart" method="post">
                     <input type="hidden" name="foodItemId" value="@Model.Id" />
+                    <input type="hidden" name="replace" value="true" />
 
                     <label for="quantity" class="form-label">Quantity</label>
 
@@ -110,7 +116,7 @@
                                name="quantity"
                                type="number"
                                class="form-control text-center"
-                               value="1"
+                               value="@startQuantity"
                                min="1"
                                max="@Math.Min(10, Model.StockQty)"
                                aria-label="Quantity" />
