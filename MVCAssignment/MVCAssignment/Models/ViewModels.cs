@@ -453,6 +453,18 @@ public class FoodCatalogItemVM
     public string? PrimaryPhotoPath { get; set; }
 }
 
+public class TopSellingFoodVM
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string CategoryName { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string? PrimaryPhotoPath { get; set; }
+    public int QuantitySold { get; set; }
+
+    public int StockQty { get; set; }
+}
+
 // Cart View Models -----------------------------------------------------------
 
 public class CartItem
