@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MVCAssignment.Models;
 
 namespace MVCAssignment.Controllers;
-
+[Authorize(Policy = "NotAdmin")]
 public class HomeController(DB db) : Controller
 {
     [HttpGet]
