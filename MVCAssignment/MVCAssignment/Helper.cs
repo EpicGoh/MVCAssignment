@@ -119,6 +119,7 @@ public class Helper(IWebHostEnvironment en,
 
     public void SendEmail(MailMessage mail)
     {
+        // TODO
         string user = cf["Smtp:User"] ?? "";
         string pass = cf["Smtp:Pass"] ?? "";
         string name = cf["Smtp:Name"] ?? "";
@@ -136,6 +137,9 @@ public class Helper(IWebHostEnvironment en,
         };
 
         smtp.Send(mail);
+
+        // TODO
+        Console.WriteLine($"{user} {pass} {name} {host} {port}");
     }
 
 
