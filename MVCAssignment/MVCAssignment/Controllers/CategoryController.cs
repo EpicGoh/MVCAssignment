@@ -20,10 +20,8 @@ public class CategoryController(DB db) : Controller
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = db.Categories
-            .AsNoTracking()
-            .Where(category => category.IsActive);
-
+        // Show active and inactive categories so admins can reactivate them.
+        var query = db.Categories.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -34,20 +32,15 @@ public class CategoryController(DB db) : Controller
         {
             "id" => query.OrderBy(category => category.Id),
             "id_desc" => query.OrderByDescending(category => category.Id),
-
             "name_desc" => query.OrderByDescending(category => category.Name),
             "name" => query.OrderBy(category => category.Name),
-
             "description" => query.OrderBy(category => category.Description),
-            "description_desc" =>
-                query.OrderByDescending(category => category.Description),
-
+            "description_desc" => query.OrderByDescending(category => category.Description),
             "newest" => query.OrderByDescending(category => category.CreatedAt),
             _ => query.OrderBy(category => category.Name)
         };
 
         var total = await query.CountAsync(cancellationToken);
-
         var categories = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -79,32 +72,22 @@ public class CategoryController(DB db) : Controller
     CancellationToken cancellationToken)
     {
         var name = vm.Name?.Trim();
-
         if (!string.IsNullOrWhiteSpace(name))
         {
             var duplicateName = await db.Categories.AnyAsync(
                 category => category.Name == name,
                 cancellationToken);
-
             if (duplicateName)
-            {
-                ModelState.AddModelError(
-                    nameof(vm.Name),
-                    "This category name already exists.");
-            }
+                ModelState.AddModelError(nameof(vm.Name), "This category name already exists.");
         }
 
         if (!ModelState.IsValid)
             return View(vm);
 
         var newId = await GenerateCategoryIdAsync(cancellationToken);
-
         if (newId is null)
         {
-            ModelState.AddModelError(
-                string.Empty,
-                "No more category IDs are available.");
-
+            ModelState.AddModelError(string.Empty, "No more category IDs are available.");
             return View(vm);
         }
 
@@ -116,14 +99,11 @@ public class CategoryController(DB db) : Controller
             IsActive = vm.IsActive,
             CreatedAt = DateTime.UtcNow
         });
-
         await db.SaveChangesAsync(cancellationToken);
-
         return RedirectToAction(nameof(Index));
     }
 
-    private async Task<string?> GenerateCategoryIdAsync(
-    CancellationToken cancellationToken)
+    private async Task<string?> GenerateCategoryIdAsync(CancellationToken cancellationToken)
     {
         var ids = await db.Categories
             .AsNoTracking()
@@ -131,176 +111,189 @@ public class CategoryController(DB db) : Controller
             .ToListAsync(cancellationToken);
 
         var highestNumber = ids
-            .Where(id =>
-                id.Length == 4 &&
-                id.StartsWith("C", StringComparison.OrdinalIgnoreCase) &&
-                int.TryParse(id[1..], out _))
-            .Select(id => int.Parse(id[1..]))
+            .Where(id => id is { Length: 4 } &&
+                         id.StartsWith("C", StringComparison.OrdinalIgnoreCase) &&
+                         int.TryParse(id[1..], out _))
+            .Select(id => int.Parse(id![1..]))
             .DefaultIfEmpty(0)
             .Max();
 
         var nextNumber = highestNumber + 1;
-
-        if (nextNumber > 999)
-            return null;
-
-        return $"C{nextNumber:000}";
+        return nextNumber > 999 ? null : $"C{nextNumber:000}";
     }
 
     [HttpGet]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> Edit(
-    string id,
-    CancellationToken cancellationToken)
-{
-    var category = await db.Categories
-        .AsNoTracking()
-        .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-
-    if (category is null)
-        return NotFound();
-
-    return View(new CategoryUpdateVM
+    public async Task<IActionResult> Edit(string id, CancellationToken cancellationToken)
     {
-        OriginalId = category.Id,
-        Id = category.Id,
-        Name = category.Name,
-        Description = category.Description,
-        IsActive = category.IsActive
-    });
-}
+        var category = await db.Categories
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (category is null)
+            return NotFound();
 
-[HttpPost]
+        return View(new CategoryUpdateVM
+        {
+            OriginalId = category.Id,
+            Id = category.Id,
+            Name = category.Name,
+            Description = category.Description,
+            IsActive = category.IsActive
+        });
+    }
+
+    [HttpPost]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Edit(
     string id,
     CategoryUpdateVM vm,
     CancellationToken cancellationToken)
-{
-    // The URL and hidden OriginalId must identify the category being edited.
-    if (id != vm.OriginalId)
-        return BadRequest();
-
-    var oldCategory = await db.Categories
-        .FirstOrDefaultAsync(c => c.Id == vm.OriginalId, cancellationToken);
-
-    if (oldCategory is null)
-        return NotFound();
-
-    // Ignore the current category when checking whether the new ID is taken.
-    var idAlreadyUsed = await db.Categories.AnyAsync(
-        c => c.Id == vm.Id && c.Id != vm.OriginalId,
-        cancellationToken);
-
-    if (idAlreadyUsed)
-        ModelState.AddModelError(nameof(vm.Id), "This category ID is already in use.");
-
-    var nameAlreadyUsed = await db.Categories.AnyAsync(
-        c => c.Name == vm.Name && c.Id != vm.OriginalId,
-        cancellationToken);
-
-    if (nameAlreadyUsed)
-        ModelState.AddModelError(nameof(vm.Name), "This category name is already in use.");
-
-    if (!ModelState.IsValid)
-        return View(vm);
-
-    var newId = vm.Id.Trim();
-    var changingId = !string.Equals(
-        oldCategory.Id,
-        newId,
-        StringComparison.Ordinal);
-
-    if (!changingId)
     {
-        oldCategory.Name = vm.Name.Trim();
-        oldCategory.Description = vm.Description?.Trim();
-        oldCategory.IsActive = vm.IsActive;
-        oldCategory.UpdatedAt = DateTime.UtcNow;
+        if (id != vm.OriginalId)
+            return BadRequest();
 
-        await db.SaveChangesAsync(cancellationToken);
-        return RedirectToAction(nameof(Index));
-    }
+        var oldCategory = await db.Categories
+            .FirstOrDefaultAsync(c => c.Id == vm.OriginalId, cancellationToken);
+        if (oldCategory is null)
+            return NotFound();
 
-    await using var transaction =
-        await db.Database.BeginTransactionAsync(cancellationToken);
+        var idAlreadyUsed = await db.Categories.AnyAsync(
+            c => c.Id == vm.Id && c.Id != vm.OriginalId,
+            cancellationToken);
+        if (idAlreadyUsed)
+            ModelState.AddModelError(nameof(vm.Id), "This category ID is already in use.");
 
-    try
-    {
-        // Temporarily free the unique category-name index, if configured.
-        oldCategory.Name = $"__moving_{Guid.NewGuid():N}";
-        await db.SaveChangesAsync(cancellationToken);
+        var nameAlreadyUsed = await db.Categories.AnyAsync(
+            c => c.Name == vm.Name && c.Id != vm.OriginalId,
+            cancellationToken);
+        if (nameAlreadyUsed)
+            ModelState.AddModelError(nameof(vm.Name), "This category name is already in use.");
 
-        var replacement = new Category
+        if (!ModelState.IsValid)
+            return View(vm);
+
+        var newId = vm.Id.Trim();
+        var changingId = !string.Equals(oldCategory.Id, newId, StringComparison.Ordinal);
+        if (!changingId)
         {
-            Id = newId,
-            Name = vm.Name.Trim(),
-            Description = vm.Description?.Trim(),
-            IsActive = vm.IsActive,
-            CreatedAt = oldCategory.CreatedAt,
-            UpdatedAt = DateTime.UtcNow
-        };
+            oldCategory.Name = vm.Name.Trim();
+            oldCategory.Description = vm.Description?.Trim();
+            oldCategory.IsActive = vm.IsActive;
+            oldCategory.UpdatedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return RedirectToAction(nameof(Index));
+        }
 
-        db.Categories.Add(replacement);
-        await db.SaveChangesAsync(cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            oldCategory.Name = $"__moving_{Guid.NewGuid():N}";
+            await db.SaveChangesAsync(cancellationToken);
 
-        // Keep food items linked to the category after its ID changes.
-        var relatedFoodItems = await db.FoodItems
-            .Where(item => item.CategoryId == vm.OriginalId)
-            .ToListAsync(cancellationToken);
+            var replacement = new Category
+            {
+                Id = newId,
+                Name = vm.Name.Trim(),
+                Description = vm.Description?.Trim(),
+                IsActive = vm.IsActive,
+                CreatedAt = oldCategory.CreatedAt,
+                UpdatedAt = DateTime.UtcNow
+            };
+            db.Categories.Add(replacement);
+            await db.SaveChangesAsync(cancellationToken);
 
-        foreach (var item in relatedFoodItems)
-            item.CategoryId = newId;
+            // Preserve food-item relationships if the category ID is changed.
+            var relatedFoodItems = await db.FoodItems
+                .Where(item => item.CategoryId == vm.OriginalId)
+                .ToListAsync(cancellationToken);
+            foreach (var item in relatedFoodItems)
+                item.CategoryId = newId;
 
-        await db.SaveChangesAsync(cancellationToken);
-
-        db.Categories.Remove(oldCategory);
-        await db.SaveChangesAsync(cancellationToken);
-
-        await transaction.CommitAsync(cancellationToken);
-        return RedirectToAction(nameof(Index));
+            await db.SaveChangesAsync(cancellationToken);
+            db.Categories.Remove(oldCategory);
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return RedirectToAction(nameof(Index));
+        }
+        catch
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
     }
-    catch
-    {
-        await transaction.RollbackAsync(cancellationToken);
-        throw;
-    }
-}
 
-[HttpGet]
+    [HttpGet]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> CheckId(
     string id,
     string originalId,
     CancellationToken cancellationToken)
-{
-    if (string.IsNullOrWhiteSpace(id))
-        return Json(new { available = false });
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return Json(new { available = false });
 
-    var available = !await db.Categories.AnyAsync(
-        c => c.Id == id && c.Id != originalId,
-        cancellationToken);
+        var available = !await db.Categories.AnyAsync(
+            c => c.Id == id && c.Id != originalId,
+            cancellationToken);
+        return Json(new { available });
+    }
 
-    return Json(new { available });
-}
-
-    // Soft-delete: keeps existing food-item references valid.
     [HttpPost]
+    [Authorize(Roles = "Admin")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Delete(
-        string id,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
         var category = await db.Categories
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
-
         if (category is null)
             return NotFound();
 
         category.IsActive = false;
         category.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        TempData["Success"] = $"Category {category.Name} deactivated. It remains in the list and can be reactivated.";
+        return RedirectToAction(nameof(Index));
+    }
 
+    [HttpPost]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Reactivate(string id, CancellationToken cancellationToken)
+    {
+        var category = await db.Categories
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (category is null)
+            return NotFound();
+
+        category.IsActive = true;
+        category.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        TempData["Success"] = $"Category {category.Name} reactivated.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeletePermanently(string id, CancellationToken cancellationToken)
+    {
+        var category = await db.Categories
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (category is null)
+            return NotFound();
+
+        // The FoodItem -> Category FK uses Restrict. Never delete or rewrite FoodItem rows.
+        var hasFoodItems = await db.FoodItems
+            .AnyAsync(item => item.CategoryId == id, cancellationToken);
+        if (hasFoodItems)
+        {
+            TempData["Error"] = "This category cannot be permanently deleted because food items still use it. Deactivate it instead, or move those items to another category first. No food items were changed.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        db.Categories.Remove(category);
+        await db.SaveChangesAsync(cancellationToken);
+        TempData["Success"] = $"Category {category.Name} permanently deleted.";
         return RedirectToAction(nameof(Index));
     }
 
