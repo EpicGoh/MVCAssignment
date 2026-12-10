@@ -120,7 +120,11 @@ public class HomeController(DB db) : Controller
             from orderItem in db.OrderFoodItems.AsNoTracking()
             join order in db.Orders.AsNoTracking()
                 on orderItem.OrderId equals order.OrderId
-            where orderItem.FoodItemId != null
+            join food in db.FoodItems.AsNoTracking()
+                on orderItem.FoodItemId equals food.Id
+            where orderItem.FoodItemId != null &&
+                  food.Category != null &&
+                  food.Category.IsActive
             group orderItem by orderItem.FoodItemId into foodSales
             select new
             {
@@ -136,7 +140,10 @@ public class HomeController(DB db) : Controller
 
         var foods = await db.FoodItems
             .AsNoTracking()
-            .Where(food => foodIds.Contains(food.Id!))
+            .Where(food =>
+                foodIds.Contains(food.Id!) &&
+                food.Category != null &&
+                food.Category.IsActive)
             .Select(food => new TopSellingFoodVM
             {
                 Id = food.Id!,
@@ -163,21 +170,16 @@ public class HomeController(DB db) : Controller
                 return food;
             });
 
-        // "sales_desc" is the normal top-selling order.
         topSelling = (sort ?? "sales_desc").ToLowerInvariant() switch
         {
             "food" => topSelling.OrderBy(food => food.Name),
             "food_desc" => topSelling.OrderByDescending(food => food.Name),
-
             "category" => topSelling.OrderBy(food => food.CategoryName),
             "category_desc" => topSelling.OrderByDescending(food => food.CategoryName),
-
             "price" => topSelling.OrderBy(food => food.Price),
             "price_desc" => topSelling.OrderByDescending(food => food.Price),
-
             "sales" => topSelling.OrderBy(food => food.QuantitySold),
             "sales_desc" => topSelling.OrderByDescending(food => food.QuantitySold),
-
             _ => topSelling.OrderByDescending(food => food.QuantitySold)
         };
 
