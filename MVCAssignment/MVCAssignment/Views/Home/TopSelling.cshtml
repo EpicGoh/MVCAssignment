@@ -19,89 +19,37 @@ else
     <div class="table-responsive">
         <table class="table table-striped table-hover align-middle">
             <thead class="table-dark">
-                <tr>
-                    <th scope="col">Rank</th>
-                    <th scope="col">Food</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Price</th>
-                    <th scope="col">Sales</th>
-                    <th scope="col">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @for (var index = 0; index < foods.Count; index++)
-                {
-                    var food = foods[index];
-
+                <thead class="table-dark">
                     <tr>
-                        <th scope="row">@(index + 1)</th>
-                        <td>
-                            <div class="d-flex align-items-center gap-3">
-                                @if (!string.IsNullOrWhiteSpace(food.PrimaryPhotoPath))
-                                {
-                                    <img src="@food.PrimaryPhotoPath"
-                                         alt="@food.Name"
-                                         class="rounded"
-                                         style="width:64px;height:64px;object-fit:cover" />
-                                }
-                                else
-                                {
-                                    <div class="rounded bg-secondary-subtle d-flex
-                                        align-items-center justify-content-center"
-                                         style="width:64px;height:64px">
-                                        No photo
-                                    </div>
-                                }
-
-                                <span class="fw-semibold">@food.Name</span>
-                            </div>
-                        </td>
-                        <td>@food.CategoryName</td>
-                        <td>@food.Price.ToString("C")</td>
-                        <td>
-                            <span class="badge text-bg-primary">
-                                @food.QuantitySold sold
-                            </span>
-                        </td>
-                        <td>
-                            <div class="d-flex flex-wrap gap-2">
-                                <a asp-controller="Home"
-                                   asp-action="Details"
-                                   asp-route-id="@food.Id"
-                                   class="btn btn-outline-primary btn-sm">
-                                    Details
-                                </a>
-
-                                @if (food.StockQty > 0)
-                                {
-                                    <form asp-controller="Cart"
-                                          asp-action="AddToCart"
-                                          method="post">
-                                        <input type="hidden"
-                                               name="foodItemId"
-                                               value="@food.Id" />
-                                        <input type="hidden"
-                                               name="quantity"
-                                               value="1" />
-                                        <button type="submit"
-                                                class="btn btn-primary btn-sm">
-                                            Add to Cart
-                                        </button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <button type="button"
-                                            class="btn btn-secondary btn-sm"
-                                            disabled>
-                                        Sold Out
-                                    </button>
-                                }
-                            </div>
-                        </td>
+                        <th scope="col"
+                            class="sortable-th"
+                            data-sort="sales"
+                            role="button"
+                            tabindex="0">Rank</th>
+                        <th scope="col"
+                            class="sortable-th"
+                            data-sort="food"
+                            role="button"
+                            tabindex="0">Food</th>
+                        <th scope="col"
+                            class="sortable-th"
+                            data-sort="category"
+                            role="button"
+                            tabindex="0">Category</th>
+                        <th scope="col"
+                            class="sortable-th"
+                            data-sort="price"
+                            role="button"
+                            tabindex="0">Price</th>
+                        <th scope="col"
+                            class="sortable-th"
+                            data-sort="sales"
+                            role="button"
+                            tabindex="0">Sales</th>
+                        <th scope="col">Actions</th>
                     </tr>
-                }
-            </tbody>
+                <thead>
+                <tbody id="topSellingRows"></tbody>
         </table>
     </div>
 }
@@ -110,4 +58,12 @@ else
    asp-action="Index"
    class="btn btn-secondary mt-3">
     Back to Menu
-</a>
+            </a>
+
+            <form id="antiForgeryForm" class="d-none">
+                @Html.AntiForgeryToken()
+            </form>
+
+            @section Scripts {
+                <script src="~/js/top-selling.js" asp-append-version="true"></script>
+            }
