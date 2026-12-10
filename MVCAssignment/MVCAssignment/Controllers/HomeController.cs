@@ -120,8 +120,7 @@ public class HomeController(DB db) : Controller
             from orderItem in db.OrderFoodItems.AsNoTracking()
             join order in db.Orders.AsNoTracking()
                 on orderItem.OrderId equals order.OrderId
-            where order.OrderStatus == "Completed" &&
-                  orderItem.FoodItemId != null
+            where orderItem.FoodItemId != null
             group orderItem by orderItem.FoodItemId into foodSales
             select new
             {
