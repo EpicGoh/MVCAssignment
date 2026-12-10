@@ -104,7 +104,7 @@ else
                     <td>@order.OrderDate.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
                     <td>@order.OrderType</td>
                     <td>
-                        @if (isAdmin && order.OrderStatus != "Completed")
+                        @if (isAdmin)
                         {
                             <select class="form-select form-select-sm js-status @StatusColor(order.OrderStatus)"
                                     data-id="@order.OrderId"

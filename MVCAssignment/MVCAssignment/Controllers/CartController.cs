@@ -7,17 +7,17 @@ namespace MVCAssignment.Controllers;
 
 public class CartController(DB db, Helper hp) : Controller
 {
-    // GET: Cart/Index (old links still work and land on /Cart)
-    [HttpGet("Cart/Index")]
+    // GET: Cart/Index (default page when the cart tab is clicked)
     [Authorize(Policy = "NotAdmin")]
+
     public IActionResult Index()
     {
         return RedirectToAction("ShoppingCart");
     }
 
-    // GET: /Cart
-    [HttpGet("Cart")]
+    // GET: Cart/ShoppingCart
     [Authorize(Policy = "NotAdmin")]
+
     public IActionResult ShoppingCart()
     {
         var cart = hp.GetCart();
@@ -50,7 +50,6 @@ public class CartController(DB db, Helper hp) : Controller
     {
         return Json(hp.GetCart().Select(line => new { id = line.Key, quantity = line.Value }));
     }
-
     // POST: Cart/AddToCart
     // Menu page sends replace = true (set the exact quantity); details page adds to the cart
     [HttpPost]
@@ -89,6 +88,7 @@ public class CartController(DB db, Helper hp) : Controller
 
     // POST: Cart/UpdateCart (quantity box inside the cart)
     [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult UpdateCart(string foodItemId, int quantity)
     {
@@ -119,8 +119,9 @@ public class CartController(DB db, Helper hp) : Controller
         return RedirectToAction("ShoppingCart");
     }
 
-    // POST: Cart/UpdateModifiers (the notes box in the cart)
+    // POST: Cart/UpdateModifiers (the comments box beside the subtotal)
     [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult UpdateModifiers(string foodItemId, string? modifiers)
     {
@@ -142,6 +143,7 @@ public class CartController(DB db, Helper hp) : Controller
 
     // POST: Cart/RemoveFromCart (remove the whole item)
     [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult RemoveFromCart(string foodItemId)
     {
@@ -158,6 +160,7 @@ public class CartController(DB db, Helper hp) : Controller
 
     // POST: Cart/ClearCart (empty everything)
     [Authorize(Policy = "NotAdmin")]
+
     [HttpPost]
     public IActionResult ClearCart()
     {
