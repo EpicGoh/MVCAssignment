@@ -11,9 +11,7 @@
 </p>
 
 <div class="mb-3">
-    <input id="searchBox"
-           class="form-control"
-           placeholder="Search categories..." />
+    <input id="searchBox" class="form-control" placeholder="Search categories..." />
 </div>
 
 <div class="row g-2 mb-3">
@@ -33,18 +31,15 @@
     </div>
 </div>
 
+<p class="text-muted">Active and inactive categories are both shown. Inactive categories have a Reactivate button.</p>
+
 <table class="table table-striped">
     <thead>
         <tr>
-            <th data-sort="id" class="sortable-th" role="button" tabindex="0">
-                ID
-            </th>
-            <th data-sort="name" class="sortable-th" role="button" tabindex="0">
-                Name
-            </th>
-            <th data-sort="description" class="sortable-th" role="button" tabindex="0">
-                Description
-            </th>
+            <th data-sort="id" class="sortable-th" role="button" tabindex="0">ID</th>
+            <th data-sort="name" class="sortable-th" role="button" tabindex="0">Name</th>
+            <th data-sort="description" class="sortable-th" role="button" tabindex="0">Description</th>
+            <th>Status</th>
             <th>Actions</th>
         </tr>
     </thead>
@@ -52,13 +47,9 @@
 </table>
 
 <div class="d-flex align-items-center gap-2">
-    <button id="previousPage" type="button" class="btn btn-outline-secondary">
-        Previous
-    </button>
+    <button id="previousPage" type="button" class="btn btn-outline-secondary">Previous</button>
     <span id="pageInfo"></span>
-    <button id="nextPage" type="button" class="btn btn-outline-secondary">
-        Next
-    </button>
+    <button id="nextPage" type="button" class="btn btn-outline-secondary">Next</button>
 </div>
 
 <form id="antiForgeryForm">
@@ -66,5 +57,5 @@
 </form>
 
 @section Scripts {
-<script src="~/js/category.js" asp-append-version="true"></script>
+    <script src="~/js/category.js" asp-append-version="true"></script>
 }
