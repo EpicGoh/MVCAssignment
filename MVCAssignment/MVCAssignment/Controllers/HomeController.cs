@@ -113,7 +113,8 @@ public class HomeController(DB db) : Controller
 
     [HttpGet]
     public async Task<IActionResult> TopSelling(
-    CancellationToken cancellationToken)
+    string sort = "sales_desc",
+    CancellationToken cancellationToken = default)
     {
         var sales = await (
             from orderItem in db.OrderFoodItems.AsNoTracking()
@@ -145,10 +146,10 @@ public class HomeController(DB db) : Controller
                 Price = food.Price,
                 StockQty = food.StockQty,
                 PrimaryPhotoPath = food.Photos
-        .OrderByDescending(photo => photo.IsPrimary)
-        .ThenBy(photo => photo.DisplayOrder)
-        .Select(photo => photo.ImagePath)
-        .FirstOrDefault()
+                    .OrderByDescending(photo => photo.IsPrimary)
+                    .ThenBy(photo => photo.DisplayOrder)
+                    .Select(photo => photo.ImagePath)
+                    .FirstOrDefault()
             })
             .ToListAsync(cancellationToken);
 
@@ -161,10 +162,46 @@ public class HomeController(DB db) : Controller
                 var food = foodsById[sale.FoodItemId];
                 food.QuantitySold = sale.QuantitySold;
                 return food;
-            })
-            .ToList();
+            });
 
-        return View(topSelling);
+        // "sales_desc" is the normal top-selling order.
+        topSelling = (sort ?? "sales_desc").ToLowerInvariant() switch
+        {
+            "food" => topSelling.OrderBy(food => food.Name),
+            "food_desc" => topSelling.OrderByDescending(food => food.Name),
+
+            "category" => topSelling.OrderBy(food => food.CategoryName),
+            "category_desc" => topSelling.OrderByDescending(food => food.CategoryName),
+
+            "price" => topSelling.OrderBy(food => food.Price),
+            "price_desc" => topSelling.OrderByDescending(food => food.Price),
+
+            "sales" => topSelling.OrderBy(food => food.QuantitySold),
+            "sales_desc" => topSelling.OrderByDescending(food => food.QuantitySold),
+
+            _ => topSelling.OrderByDescending(food => food.QuantitySold)
+        };
+
+        var result = topSelling.ToList();
+
+        if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
+        {
+            return Json(new
+            {
+                items = result.Select(food => new
+                {
+                    food.Id,
+                    food.Name,
+                    food.CategoryName,
+                    food.Price,
+                    food.QuantitySold,
+                    food.StockQty,
+                    food.PrimaryPhotoPath
+                })
+            });
+        }
+
+        return View(result);
     }
 
 }
