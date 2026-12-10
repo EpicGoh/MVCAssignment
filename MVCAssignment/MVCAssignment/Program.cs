@@ -2,8 +2,12 @@ global using MVCAssignment.Models;
 global using MVCAssignment;                          // ADD (so controllers can see Helper)
 global using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
+var culture = new CultureInfo("en-MY");
+CultureInfo.DefaultThreadCurrentCulture = culture;
+CultureInfo.DefaultThreadCurrentUICulture = culture;
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpClient();
 builder.Services.AddHttpContextAccessor();           // ADD
