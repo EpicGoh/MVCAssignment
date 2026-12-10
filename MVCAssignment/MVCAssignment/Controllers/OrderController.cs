@@ -12,17 +12,10 @@ public class OrderController(DB db, Helper hp) : Controller
 {
     private const int MaxQuantity = 10;
     private static readonly string[] OrderTypes = ["Eat-in", "Takeout"];
-    private static readonly string[] OrderStatuses =
-    [
-        
-        "Preparing",
-        "Ready",
-        "Completed",
-        
-    ];
+    private static readonly string[] OrderStatuses = ["Preparing", "Ready", "Completed"];
+    private static readonly string[] PaymentStatuses = ["Pending", "Paid", "Failed"];
 
     // GET: Order/Checkout
-    // Show the dummy payment page before creating order and payment records.
     [HttpGet]
     [Authorize(Roles = "Member")]
     public async Task<IActionResult> Checkout(
@@ -53,7 +46,6 @@ public class OrderController(DB db, Helper hp) : Controller
     }
 
     // POST: Order/MakePayment
-    // The dummy payment button creates the order/payment and deducts stock.
     [HttpPost]
     [Authorize(Roles = "Member")]
     public async Task<IActionResult> MakePayment(
@@ -85,7 +77,6 @@ public class OrderController(DB db, Helper hp) : Controller
             return RedirectToAction("ShoppingCart", "Cart");
         }
 
-        // CHANGED (1 of 3): read the notes typed in the cart (foodItemId -> text)
         var modifiers = HttpContext.Session.Get<Dictionary<string, string>>("CartModifiers") ?? [];
 
         await using var transaction =
@@ -152,7 +143,6 @@ public class OrderController(DB db, Helper hp) : Controller
                 FoodItem = product,
                 Quantity = quantity,
                 UnitPrice = product.Price,
-                // CHANGED (2 of 3): save this item's note on the order line
                 Modifiers = modifiers.GetValueOrDefault(foodItemId)
             });
         }
@@ -172,8 +162,6 @@ public class OrderController(DB db, Helper hp) : Controller
         await transaction.CommitAsync(cancellationToken);
 
         hp.SetCart();
-
-        // CHANGED (3 of 3): clear the notes now that they are saved on the order
         HttpContext.Session.Remove("CartModifiers");
 
         return RedirectToAction(
@@ -213,6 +201,8 @@ public class OrderController(DB db, Helper hp) : Controller
     [HttpGet]
     public async Task<IActionResult> Order(
         string? status,
+        string? payStatus,
+        string? username,
         string? orderType,
         DateTime? afterDate,
         DateTime? beforeDate,
@@ -223,10 +213,20 @@ public class OrderController(DB db, Helper hp) : Controller
         int page = 1,
         CancellationToken cancellationToken = default)
     {
+        var isAdmin = User.IsInRole("Admin");
+
         status = string.IsNullOrWhiteSpace(status) ? null : status;
+        payStatus = string.IsNullOrWhiteSpace(payStatus) ? null : payStatus;
         orderType = string.IsNullOrWhiteSpace(orderType) ? null : orderType;
+        username = string.IsNullOrWhiteSpace(username) ? null : username.Trim();
+
+        if (username is not null && username.Length > 50)
+            username = username[..50];
 
         if (status is not null && !OrderStatuses.Contains(status))
+            return BadRequest();
+
+        if (payStatus is not null && !PaymentStatuses.Contains(payStatus))
             return BadRequest();
 
         if (orderType is not null && !OrderTypes.Contains(orderType))
@@ -241,7 +241,7 @@ public class OrderController(DB db, Helper hp) : Controller
             .AsQueryable();
 
         // Admins see every order, members only their own
-        if (!User.IsInRole("Admin"))
+        if (!isAdmin)
         {
             if (!TryGetUserId(out var userId))
                 return Challenge();
@@ -252,8 +252,19 @@ public class OrderController(DB db, Helper hp) : Controller
         if (status is not null)
             searched = searched.Where(order => order.OrderStatus == status);
 
+        if (payStatus is not null)
+            searched = searched.Where(order => order.Payment.PaymentStatus == payStatus);
+
         if (orderType is not null)
             searched = searched.Where(order => order.OrderType == orderType);
+
+        // Customer search: admin only
+        if (isAdmin && username is not null)
+        {
+            var name = username;
+            searched = searched.Where(order =>
+                order.User.Username != null && order.User.Username.Contains(name));
+        }
 
         // Dates are picked in local time, but stored in UTC
         if (afterDate.HasValue)
@@ -265,13 +276,11 @@ public class OrderController(DB db, Helper hp) : Controller
 
         if (beforeDate.HasValue)
         {
-            // Include the whole "before" day
             var to = DateTime.SpecifyKind(beforeDate.Value.Date.AddDays(1), DateTimeKind.Local)
                 .ToUniversalTime();
             searched = searched.Where(order => order.OrderDate < to);
         }
 
-        // If min is bigger than max, swap them
         if (minTotal.HasValue && maxTotal.HasValue && minTotal > maxTotal)
             (minTotal, maxTotal) = (maxTotal, minTotal);
 
@@ -304,7 +313,7 @@ public class OrderController(DB db, Helper hp) : Controller
             "Method" => desc ? searched.OrderByDescending(o => o.Payment.PaymentMethod)
                              : searched.OrderBy(o => o.Payment.PaymentMethod),
             "PayStatus" => desc ? searched.OrderByDescending(o => o.Payment.PaymentStatus)
-   : searched.OrderBy(o => o.Payment.PaymentStatus),
+                                : searched.OrderBy(o => o.Payment.PaymentStatus),
             _ => desc ? searched.OrderByDescending(o => o.OrderDate)
                       : searched.OrderBy(o => o.OrderDate)
         };
@@ -322,8 +331,9 @@ public class OrderController(DB db, Helper hp) : Controller
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        // Values the views need to redraw the form, headers and pager
         ViewBag.Status = status;
+        ViewBag.PayStatus = payStatus;
+        ViewBag.Username = isAdmin ? username : null;
         ViewBag.OrderType = orderType;
         ViewBag.AfterDate = afterDate?.ToString("yyyy-MM-dd");
         ViewBag.BeforeDate = beforeDate?.ToString("yyyy-MM-dd");
@@ -334,10 +344,11 @@ public class OrderController(DB db, Helper hp) : Controller
         ViewBag.Page = page;
         ViewBag.TotalPages = totalPages;
         ViewBag.TotalCount = totalCount;
+
         if (Request.IsAjax())
             return PartialView("_OrderList", m);
 
-        return View("Index", m);    
+        return View("Index", m);
     }
 
     // GET: Order/OrderDetail
@@ -392,12 +403,44 @@ public class OrderController(DB db, Helper hp) : Controller
         if (order is null)
             return NotFound();
 
+        
+
         order.OrderStatus = vm.OrderStatus;
         await db.SaveChangesAsync(cancellationToken);
+
+        if (Request.IsAjax()) return Ok();
 
         return RedirectToAction(
             nameof(OrderDetail),
             new { id = order.OrderId });
+    }
+
+    // POST: Order/UpdatePaymentStatus
+    [HttpPost]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> UpdatePaymentStatus(
+        int orderId,
+        string paymentStatus,
+        CancellationToken cancellationToken)
+    {
+        if (!PaymentStatuses.Contains(paymentStatus))
+            return BadRequest("Choose a valid payment status.");
+
+        var payment = await db.Payments.FirstOrDefaultAsync(
+            record => record.OrderId == orderId,
+            cancellationToken);
+
+        if (payment is null)
+            return NotFound();
+
+        
+
+        payment.PaymentStatus = paymentStatus;
+        payment.PaymentDate = paymentStatus == "Paid" ? DateTime.UtcNow : null;
+
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Ok();
     }
 
     private bool TryGetUserId(out int userId) =>

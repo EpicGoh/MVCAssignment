@@ -6,6 +6,7 @@
     ViewData["Title"] = isAdmin ? "All Orders" : "My Orders";
 
     var selectedStatus = ViewBag.Status as string;
+    var selectedPay = ViewBag.PayStatus as string;
     var selectedType = ViewBag.OrderType as string;
 }
 
@@ -62,12 +63,33 @@
             <label for="status" class="form-label fw-semibold">Order Status</label>
             <select id="status" name="status" class="form-select">
                 <option value="">All Statuses</option>
-                @foreach (var status in new[] { "Preparing", "Ready", "Completed"})
+                @foreach (var status in new[] { "Preparing", "Ready", "Completed" })
                 {
                     <option value="@status" selected="@(selectedStatus == status)">@status</option>
                 }
             </select>
         </div>
+
+        <div class="col-6 col-md-2">
+            <label for="payStatus" class="form-label fw-semibold">Payment Status</label>
+            <select id="payStatus" name="payStatus" class="form-select">
+                <option value="">All Payments</option>
+                @foreach (var s in new[] { "Pending", "Paid", "Failed" })
+                {
+                    <option value="@s" selected="@(selectedPay == s)">@s</option>
+                }
+            </select>
+        </div>
+
+        @if (isAdmin)
+        {
+            <div class="col-6 col-md-2">
+                <label for="username" class="form-label fw-semibold">Customer</label>
+                <input id="username" name="username" type="text" maxlength="50"
+                       class="form-control" placeholder="Search customer"
+                       value="@ViewBag.Username" />
+            </div>
+        }
     </div>
 
     <div class="mt-2 d-flex align-items-center gap-2">
@@ -83,6 +105,11 @@
 
 @section Scripts {
     <style>
+        #target select.js-status option {
+            background: #fff;
+            color: #212529;
+        }
+
         #target th a.asc::after {
             content: " ▲";
         }
@@ -116,13 +143,13 @@
                     window.history.replaceState({}, "", url);
                 } catch (error) {
                     console.error(error);
-                    window.location.assign(url);   // fall back to a normal page load
+                    window.location.assign(url);
                 } finally {
                     if (loader) loader.style.display = "none";
                 }
             }
 
-            // Search button / Enter key (the hidden sort fields come along too)
+            // Search button / Enter key
             form.addEventListener("submit", event => {
                 event.preventDefault();
 
@@ -135,7 +162,7 @@
                 load(url);
             });
 
-            // Column headings and pager links inside the partial
+            // Column headings and pager links
             results.addEventListener("click", event => {
                 const link = event.target instanceof Element
                     ? event.target.closest("a.js-nav")
@@ -155,15 +182,43 @@
                 }
             });
 
-            // Totals search after a short pause in typing
+            // Totals and customer search after a short pause in typing
             let timer = 0;
 
             form.addEventListener("input", event => {
                 if (event.target instanceof Element &&
-                    event.target.matches("#minTotal, #maxTotal")) {
+                    event.target.matches("#minTotal, #maxTotal, #username")) {
                     clearTimeout(timer);
                     timer = setTimeout(() => form.requestSubmit(), 500);
                 }
+            });
+
+            // Admin: change order / payment status from the table
+            results.addEventListener("change", async event => {
+                const select = event.target instanceof Element
+                    ? event.target.closest("select.js-status")
+                    : null;
+
+                if (!select) return;
+
+                select.disabled = true;
+
+                const body = new URLSearchParams({ orderId: select.dataset.id });
+                body.set(select.dataset.field, select.value);
+
+                try {
+                    const response = await fetch(select.dataset.url, {
+                        method: "POST",
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                        body
+                    });
+
+                    if (!response.ok) throw new Error(await response.text());
+                } catch (error) {
+                    console.error(error);
+                }
+
+                load();   // reload the grid: shows the saved value and applies the lock
             });
         });
     </script>
