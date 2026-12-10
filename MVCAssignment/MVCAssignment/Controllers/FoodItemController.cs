@@ -13,14 +13,14 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     [HttpGet]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(
-        string search,
-        string categoryId,
-        string sort = "name",
-        int page = 1,
-        int pageSize = 10,
-        CancellationToken cancellationToken = default)
+    string? search,
+    string? categoryId,
+    string sort = "name",
+    int page = 1,
+    int pageSize = 10,
+    CancellationToken cancellationToken = default)
     {
-        page = Math.Max(1, page);
+        page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = db.FoodItems
@@ -35,21 +35,33 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
             query = query.Where(item =>
                 item.Name.Contains(term) ||
-                item.Description.Contains(term));
+                (item.Description != null && item.Description.Contains(term)));
         }
 
         if (!string.IsNullOrWhiteSpace(categoryId))
         {
-            query = query.Where(item =>
-                item.CategoryId == categoryId);
+            query = query.Where(item => item.CategoryId == categoryId);
         }
 
-        query = sort switch
+        query = (sort ?? "name").ToLowerInvariant() switch
         {
+            "id" => query.OrderBy(item => item.Id),
+            "id_desc" => query.OrderByDescending(item => item.Id),
+
+            "name" => query.OrderBy(item => item.Name),
             "name_desc" => query.OrderByDescending(item => item.Name),
+
+            "category" => query.OrderBy(item => item.Category.Name),
+            "category_desc" => query.OrderByDescending(item => item.Category.Name),
+
             "price" => query.OrderBy(item => item.Price),
             "price_desc" => query.OrderByDescending(item => item.Price),
+
+            "stock" => query.OrderBy(item => item.StockQty),
+            "stock_desc" => query.OrderByDescending(item => item.StockQty),
+
             "newest" => query.OrderByDescending(item => item.CreatedAt),
+
             _ => query.OrderBy(item => item.Name)
         };
 

@@ -11,11 +11,11 @@ public class CategoryController(DB db) : Controller
     [HttpGet]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(
-        string? search,
-        string sort = "name",
-        int page = 1,
-        int pageSize = 10,
-        CancellationToken cancellationToken = default)
+    string? search,
+    string sort = "name",
+    int page = 1,
+    int pageSize = 10,
+    CancellationToken cancellationToken = default)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -30,14 +30,24 @@ public class CategoryController(DB db) : Controller
             query = query.Where(category => category.Name.Contains(term));
         }
 
-        query = sort.ToLowerInvariant() switch
+        query = (sort ?? "name").ToLowerInvariant() switch
         {
+            "id" => query.OrderBy(category => category.Id),
+            "id_desc" => query.OrderByDescending(category => category.Id),
+
             "name_desc" => query.OrderByDescending(category => category.Name),
+            "name" => query.OrderBy(category => category.Name),
+
+            "description" => query.OrderBy(category => category.Description),
+            "description_desc" =>
+                query.OrderByDescending(category => category.Description),
+
             "newest" => query.OrderByDescending(category => category.CreatedAt),
             _ => query.OrderBy(category => category.Name)
         };
 
         var total = await query.CountAsync(cancellationToken);
+
         var categories = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
