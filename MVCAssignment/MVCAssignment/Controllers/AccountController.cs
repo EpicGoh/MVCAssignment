@@ -15,7 +15,7 @@ using System.Security.Cryptography;
 
 namespace MVCAssignment.Controllers;
 
-public class AccountController(DB db, ILogger<AccountController> logger, IHttpClientFactory httpClientFactory, IConfiguration configuration, IWebHostEnvironment environment) : Controller
+public class AccountController(DB db, Helper hp, ILogger<AccountController> logger, IHttpClientFactory httpClientFactory, IConfiguration configuration, IWebHostEnvironment environment) : Controller
 {
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(1);
@@ -186,7 +186,7 @@ public class AccountController(DB db, ILogger<AccountController> logger, IHttpCl
             user.ResetExpiresAt = DateTime.UtcNow.AddMinutes(30);
             await db.SaveChangesAsync(cancellationToken);
             var resetUrl = Url.Action(nameof(ResetPassword), "Account", new { token }, Request.Scheme, Request.Host.ToString());
-            if (!string.IsNullOrWhiteSpace(resetUrl)) await SendPasswordResetEmailAsync(user.Email!, resetUrl, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(resetUrl)) SendPasswordResetEmail(user.Email!, resetUrl);
         }
         TempData["Info"] = "If an account exists for that email, password reset instructions have been sent.";
         return RedirectToAction(nameof(Login));
@@ -363,21 +363,29 @@ public class AccountController(DB db, ILogger<AccountController> logger, IHttpCl
         catch (HttpRequestException) { return false; }
     }
 
-    private async Task SendPasswordResetEmailAsync(string recipient, string resetUrl, CancellationToken cancellationToken)
+    private void SendPasswordResetEmail(string recipient, string resetUrl)
     {
-        var smtpHost = configuration["Email:SmtpHost"];
-        var smtpPort = configuration.GetValue("Email:SmtpPort", 587);
-        var smtpUser = configuration["Email:SmtpUser"];
-        var smtpPassword = configuration["Email:SmtpPassword"];
-        var sender = configuration["Email:Sender"] ?? smtpUser;
-        if (string.IsNullOrWhiteSpace(smtpHost) || string.IsNullOrWhiteSpace(smtpUser) || string.IsNullOrWhiteSpace(smtpPassword) || string.IsNullOrWhiteSpace(sender))
+        if (!MailAddress.TryCreate(recipient, out _))
         {
-            logger.LogWarning("Password reset email was not sent because SMTP settings are incomplete.");
+            logger.LogWarning("Password reset email was not sent because the recipient address is invalid.");
             return;
         }
-        using var message = new MailMessage(sender, recipient) { Subject = "Fast Food Menu - Password reset", Body = $"A password reset was requested for your account. Use this link within 30 minutes:\n\n{resetUrl}\n\nIf you did not request this, ignore this email.", IsBodyHtml = false };
-        using var smtp = new SmtpClient(smtpHost, smtpPort) { EnableSsl = configuration.GetValue("Email:EnableSsl", true), UseDefaultCredentials = false, Credentials = new NetworkCredential(smtpUser, smtpPassword) };
-        await smtp.SendMailAsync(message, cancellationToken);
+
+        try
+        {
+            using var message = new MailMessage();
+            message.To.Add(recipient);
+            message.Subject = "Fast Food Menu - Password reset";
+            message.Body = $"A password reset was requested for your account. Use this link within 30 minutes:\n\n{resetUrl}\n\nIf you did not request this, ignore this email.";
+            message.IsBodyHtml = false;
+
+            hp.SendEmail(message); // sets From and sends through Smtp settings
+        }
+        catch (Exception ex)
+        {
+            // Log only, so the page doesn't reveal whether the account exists.
+            logger.LogError(ex, "Failed to send password reset email.");
+        }
     }
 
     private sealed class RecaptchaVerifyResponse { public bool Success { get; set; } }
