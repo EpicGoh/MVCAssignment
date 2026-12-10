@@ -7,10 +7,14 @@ const categoryRows = document.getElementById("categoryRows");
 const previousPage = document.getElementById("previousPage");
 const nextPage = document.getElementById("nextPage");
 const pageInfo = document.getElementById("pageInfo");
+const sortableHeaders = document.querySelectorAll(".sortable-th");
 
 let currentPage = 1;
 let totalPages = 1;
 let debounceTimer = null;
+
+// Keep the table-header sort separate from the dropdown's available options.
+let currentSort = sortSelect?.value || "name";
 
 function antiForgeryInput() {
     const token = document.querySelector(
@@ -31,6 +35,26 @@ function escapeHtml(value) {
     return element.innerHTML;
 }
 
+function updateSortIndicators() {
+    const activeColumn = currentSort.replace(/_desc$/, "");
+    const descending = currentSort.endsWith("_desc");
+
+    sortableHeaders.forEach(header => {
+        const label = header.dataset.label;
+        const isActive = header.dataset.sort === activeColumn;
+
+        header.textContent = isActive
+            ? `${label} ${descending ? "↓" : "↑"}`
+            : label;
+
+        header.setAttribute(
+            "aria-sort",
+            isActive
+                ? (descending ? "descending" : "ascending")
+                : "none");
+    });
+}
+
 async function loadCategories() {
     if (!searchBox || !sortSelect || !pageSizeSelect || !categoryRows) {
         return;
@@ -38,7 +62,7 @@ async function loadCategories() {
 
     const parameters = new URLSearchParams({
         search: searchBox.value,
-        sort: sortSelect.value,
+        sort: currentSort,
         page: String(currentPage),
         pageSize: pageSizeSelect.value
     });
@@ -109,7 +133,9 @@ if (searchBox) {
 
 if (sortSelect) {
     sortSelect.addEventListener("change", () => {
+        currentSort = sortSelect.value;
         currentPage = 1;
+        updateSortIndicators();
         loadCategories();
     });
 }
@@ -139,4 +165,36 @@ if (nextPage) {
     });
 }
 
+function sortByHeader(header) {
+    const column = header.dataset.sort;
+    const activeColumn = currentSort.replace(/_desc$/, "");
+    const descending = currentSort.endsWith("_desc");
+
+    if (activeColumn === column && !descending) {
+        currentSort = `${column}_desc`;
+    } else {
+        currentSort = column;
+    }
+
+    currentPage = 1;
+    updateSortIndicators();
+    loadCategories();
+}
+
+sortableHeaders.forEach(header => {
+    // Save the original label so arrows aren't added repeatedly.
+    header.dataset.label = header.textContent.trim();
+    header.style.cursor = "pointer";
+
+    header.addEventListener("click", () => sortByHeader(header));
+
+    header.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            sortByHeader(header);
+        }
+    });
+});
+
+updateSortIndicators();
 loadCategories();
