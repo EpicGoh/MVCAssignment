@@ -198,7 +198,7 @@ public class OrderController(DB db, Helper hp) : Controller
 
     // GET: Order/Order
     // Members see only their own orders; admins see all orders.
-    [HttpGet]
+    [HttpGet("Order")]
     public async Task<IActionResult> Order(
         string? status,
         string? payStatus,
@@ -402,8 +402,10 @@ public class OrderController(DB db, Helper hp) : Controller
 
         if (order is null)
             return NotFound();
+        // Locked once completed
+        if (order.OrderStatus == "Completed")
+            return BadRequest("Completed orders cannot be changed.");
 
-        
 
         order.OrderStatus = vm.OrderStatus;
         await db.SaveChangesAsync(cancellationToken);
@@ -433,7 +435,7 @@ public class OrderController(DB db, Helper hp) : Controller
         if (payment is null)
             return NotFound();
 
-        
+
 
         payment.PaymentStatus = paymentStatus;
         payment.PaymentDate = paymentStatus == "Paid" ? DateTime.UtcNow : null;
