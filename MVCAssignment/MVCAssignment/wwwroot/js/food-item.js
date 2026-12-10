@@ -13,8 +13,6 @@ const sortableHeaders = document.querySelectorAll(".sortable-th");
 let currentPage = 1;
 let totalPages = 1;
 let debounceTimer = null;
-
-// Keep header sorting separate from the dropdown options.
 let currentSort = sortSelect?.value || "name";
 
 function escapeHtml(value) {
@@ -25,7 +23,8 @@ function escapeHtml(value) {
 
 function antiForgeryInput() {
     const token = document.querySelector(
-        "#antiForgeryForm input[name='__RequestVerificationToken']");
+        "#antiForgeryForm input[name='__RequestVerificationToken']"
+    );
 
     if (!token) {
         return "";
@@ -34,6 +33,26 @@ function antiForgeryInput() {
     return `<input type="hidden"
                    name="__RequestVerificationToken"
                    value="${escapeHtml(token.value)}">`;
+}
+
+function showFoodActionMessage(message, isError = false) {
+    let status = document.getElementById("foodActionMessage");
+
+    if (!status) {
+        status = document.createElement("div");
+        status.id = "foodActionMessage";
+        status.setAttribute("role", "status");
+
+        const table = foodRows?.closest("table");
+        if (table) {
+            table.insertAdjacentElement("beforebegin", status);
+        }
+    }
+
+    if (!status) return;
+
+    status.className = `alert ${isError ? "alert-danger" : "alert-success"}`;
+    status.textContent = message;
 }
 
 function updateSortIndicators() {
@@ -52,7 +71,8 @@ function updateSortIndicators() {
             "aria-sort",
             isActive
                 ? (descending ? "descending" : "ascending")
-                : "none");
+                : "none"
+        );
     });
 }
 
@@ -62,7 +82,7 @@ async function loadFoodItems() {
         !sortSelect ||
         !pageSizeSelect ||
         !foodRows) {
-        return;
+        return false;
     }
 
     const parameters = new URLSearchParams({
@@ -73,78 +93,125 @@ async function loadFoodItems() {
         pageSize: pageSizeSelect.value
     });
 
-    try {
-        const response = await fetch(
-            `/FoodItem/Index?${parameters.toString()}`,
-            {
-                headers: {
-                    "X-Requested-With": "XMLHttpRequest"
-                }
-            });
-
-        if (!response.ok) {
-            console.error("Could not load food items:", response.status);
-            return;
+    const response = await fetch(
+        `/FoodItem/Index?${parameters.toString()}`,
+        {
+            headers: {
+                "X-Requested-With": "XMLHttpRequest"
+            }
         }
+    );
 
-        const data = await response.json();
-        totalPages = Math.max(Number(data.totalPages) || 1, 1);
-
-        foodRows.innerHTML = (data.items ?? []).map(item => {
-            const photo = item.primaryPhoto
-                ? `<img src="${escapeHtml(item.primaryPhoto)}"
-                        alt="${escapeHtml(item.name)}"
-                        style="width:60px;height:60px;object-fit:cover">`
-                : "No photo";
-
-            return `
-                <tr>
-                    <td>${photo}</td>
-                    <td>${escapeHtml(item.id)}</td>
-                    <td>${escapeHtml(item.name)}</td>
-                    <td>${escapeHtml(item.categoryName)}</td>
-                    <td>${Number(item.price).toFixed(2)}</td>
-                    <td>${Number(item.stockQty)}</td>
-                    <td>
-                        <a class="btn btn-sm btn-outline-info"
-                           href="/FoodItem/Details/${encodeURIComponent(item.id)}">
-                            Details
-                        </a>
-                        <a class="btn btn-sm btn-outline-primary"
-                           href="/FoodItem/Edit/${encodeURIComponent(item.id)}">
-                            Edit
-                        </a>
-                        <form method="post"
-                              action="/FoodItem/Delete/${encodeURIComponent(item.id)}"
-                              class="d-inline">
-                            ${antiForgeryInput()}
-                            <button type="submit"
-                                    class="btn btn-sm btn-outline-danger"
-                                    onclick="return confirm('Delete this food item?')">
-                                Delete
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-            `;
-        }).join("");
-
-        if (pageInfo) {
-            pageInfo.textContent =
-                `Page ${data.page} of ${totalPages} (${data.totalItems} items)`;
-        }
-
-        if (previousPage) {
-            previousPage.disabled = Number(data.page) <= 1;
-        }
-
-        if (nextPage) {
-            nextPage.disabled = Number(data.page) >= totalPages;
-        }
-    } catch (error) {
-        console.error("Error loading food items:", error);
+    if (!response.ok) {
+        throw new Error("Could not load food items.");
     }
+
+    const data = await response.json();
+    totalPages = Math.max(Number(data.totalPages) || 1, 1);
+
+    // If the deleted item was the last item on this page, go to the previous page.
+    if (currentPage > totalPages) {
+        currentPage = totalPages;
+        return loadFoodItems();
+    }
+
+    foodRows.innerHTML = (data.items ?? []).map(item => {
+        const photo = item.primaryPhoto
+            ? `<img src="${escapeHtml(item.primaryPhoto)}"
+                    alt="${escapeHtml(item.name)}"
+                    style="width:60px;height:60px;object-fit:cover">`
+            : "No photo";
+
+        return `
+            <tr>
+                <td>${photo}</td>
+                <td>${escapeHtml(item.id)}</td>
+                <td>${escapeHtml(item.name)}</td>
+                <td>${escapeHtml(item.categoryName)}</td>
+                <td>${Number(item.price).toFixed(2)}</td>
+                <td>${Number(item.stockQty)}</td>
+                <td>
+                    <a class="btn btn-sm btn-outline-info"
+                       href="/FoodItem/Details/${encodeURIComponent(item.id)}">
+                        Details
+                    </a>
+                    <a class="btn btn-sm btn-outline-primary"
+                       href="/FoodItem/Edit/${encodeURIComponent(item.id)}">
+                        Edit
+                    </a>
+                    <form method="post"
+                          action="/FoodItem/Delete/${encodeURIComponent(item.id)}"
+                          class="d-inline"
+                          data-food-delete
+                          data-confirm="Delete this food item?">
+                        ${antiForgeryInput()}
+                        <button type="submit"
+                                class="btn btn-sm btn-outline-danger">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+        `;
+    }).join("");
+
+    if (pageInfo) {
+        pageInfo.textContent =
+            `Page ${data.page} of ${totalPages} (${data.totalItems} items)`;
+    }
+
+    if (previousPage) {
+        previousPage.disabled = Number(data.page) <= 1;
+    }
+
+    if (nextPage) {
+        nextPage.disabled = Number(data.page) >= totalPages;
+    }
+
+    return true;
 }
+
+// The handler is on the table body, so it also catches forms added by later AJAX refreshes.
+foodRows?.addEventListener("submit", async event => {
+    const form = event.target.closest("form[data-food-delete]");
+    if (!form) return;
+
+    event.preventDefault();
+
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+        return;
+    }
+
+    const button = form.querySelector("button[type='submit']");
+    if (button) button.disabled = true;
+
+    try {
+        const response = await fetch(form.action, {
+            method: "POST",
+            headers: {
+                "X-Requested-With": "XMLHttpRequest"
+            },
+            body: new FormData(form),
+            credentials: "same-origin"
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "Could not delete the food item.");
+        }
+
+        await loadFoodItems();
+        showFoodActionMessage(result.message || "Food item deleted.");
+    } catch (error) {
+        showFoodActionMessage(
+            error.message || "Could not delete the food item.",
+            true
+        );
+
+        if (button) button.disabled = false;
+    }
+});
 
 function sortByHeader(header) {
     const column = header.dataset.sort;
@@ -160,7 +227,9 @@ function sortByHeader(header) {
 
     currentPage = 1;
     updateSortIndicators();
-    loadFoodItems();
+    loadFoodItems().catch(error => {
+        showFoodActionMessage(error.message, true);
+    });
 }
 
 if (searchBox) {
@@ -169,7 +238,9 @@ if (searchBox) {
 
         debounceTimer = setTimeout(() => {
             currentPage = 1;
-            loadFoodItems();
+            loadFoodItems().catch(error => {
+                showFoodActionMessage(error.message, true);
+            });
         }, 300);
     });
 }
@@ -179,7 +250,10 @@ if (sortSelect) {
         currentSort = sortSelect.value;
         currentPage = 1;
         updateSortIndicators();
-        loadFoodItems();
+
+        loadFoodItems().catch(error => {
+            showFoodActionMessage(error.message, true);
+        });
     });
 }
 
@@ -187,7 +261,10 @@ if (sortSelect) {
     if (element) {
         element.addEventListener("change", () => {
             currentPage = 1;
-            loadFoodItems();
+
+            loadFoodItems().catch(error => {
+                showFoodActionMessage(error.message, true);
+            });
         });
     }
 });
@@ -196,7 +273,10 @@ if (previousPage) {
     previousPage.addEventListener("click", () => {
         if (currentPage > 1) {
             currentPage--;
-            loadFoodItems();
+
+            loadFoodItems().catch(error => {
+                showFoodActionMessage(error.message, true);
+            });
         }
     });
 }
@@ -205,7 +285,10 @@ if (nextPage) {
     nextPage.addEventListener("click", () => {
         if (currentPage < totalPages) {
             currentPage++;
-            loadFoodItems();
+
+            loadFoodItems().catch(error => {
+                showFoodActionMessage(error.message, true);
+            });
         }
     });
 }
@@ -225,4 +308,7 @@ sortableHeaders.forEach(header => {
 });
 
 updateSortIndicators();
-loadFoodItems();
+
+loadFoodItems().catch(error => {
+    showFoodActionMessage(error.message, true);
+});
