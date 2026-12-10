@@ -13,12 +13,12 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
     [HttpGet]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Index(
-    string? search,
-    string? categoryId,
-    string sort = "name",
-    int page = 1,
-    int pageSize = 10,
-    CancellationToken cancellationToken = default)
+        string? search,
+        string? categoryId,
+        string sort = "name",
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -47,21 +47,15 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
         {
             "id" => query.OrderBy(item => item.Id),
             "id_desc" => query.OrderByDescending(item => item.Id),
-
             "name" => query.OrderBy(item => item.Name),
             "name_desc" => query.OrderByDescending(item => item.Name),
-
             "category" => query.OrderBy(item => item.Category.Name),
             "category_desc" => query.OrderByDescending(item => item.Category.Name),
-
             "price" => query.OrderBy(item => item.Price),
             "price_desc" => query.OrderByDescending(item => item.Price),
-
             "stock" => query.OrderBy(item => item.StockQty),
             "stock_desc" => query.OrderByDescending(item => item.StockQty),
-
             "newest" => query.OrderByDescending(item => item.CreatedAt),
-
             _ => query.OrderBy(item => item.Name)
         };
 
@@ -404,6 +398,7 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
     [HttpPost]
     [Authorize(Roles = "Admin")]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(
         string id,
         CancellationToken cancellationToken)
@@ -416,6 +411,15 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         if (item is null)
         {
+            if (IsAjaxRequest())
+            {
+                return NotFound(new
+                {
+                    success = false,
+                    message = "Food item not found."
+                });
+            }
+
             return NotFound();
         }
 
@@ -426,9 +430,19 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
 
         if (isInAnOrder)
         {
-            TempData["Error"] =
+            const string errorMessage =
                 "This food item is referenced by an order and cannot be deleted.";
 
+            if (IsAjaxRequest())
+            {
+                return BadRequest(new
+                {
+                    success = false,
+                    message = errorMessage
+                });
+            }
+
+            TempData["Error"] = errorMessage;
             return RedirectToAction(nameof(Index));
         }
 
@@ -456,7 +470,18 @@ public class FoodItemController(DB db, IWebHostEnvironment environment) : Contro
             }
         }
 
-        TempData["Success"] = "Food item deleted.";
+        const string successMessage = "Food item deleted.";
+
+        if (IsAjaxRequest())
+        {
+            return Json(new
+            {
+                success = true,
+                message = successMessage
+            });
+        }
+
+        TempData["Success"] = successMessage;
         return RedirectToAction(nameof(Index));
     }
 
