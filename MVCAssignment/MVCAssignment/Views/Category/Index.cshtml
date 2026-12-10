@@ -4,6 +4,11 @@
     ViewData["Title"] = "Categories";
 }
 
+
+
+<div id="categoryActionMessage" role="status"></div>
+
+
 <h1>Category Maintenance</h1>
 
 <p>
@@ -31,7 +36,9 @@
     </div>
 </div>
 
-<p class="text-muted">Active and inactive categories are both shown. Inactive categories have a Reactivate button.</p>
+<p class="text-muted">
+    Active and inactive categories are both shown. Inactive categories have a Reactivate button.
+</p>
 
 <table class="table table-striped">
     <thead>
@@ -55,7 +62,6 @@
 <form id="antiForgeryForm">
     @Html.AntiForgeryToken()
 </form>
-
 @section Scripts {
     <script src="~/js/category.js" asp-append-version="true"></script>
 }
